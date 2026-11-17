@@ -1,0 +1,52 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "outcome", "title", "summary", "was", "did", "checked",
+    "left_alone", "needs_you", "torrents_dropped"
+  ],
+  "properties": {
+    "outcome": {
+      "enum": ["fixed", "partly_fixed", "unchanged"],
+      "description": "fixed: nothing is left to do. partly_fixed: something changed and something is left. unchanged: nothing in the library changed."
+    },
+    "title": {
+      "type": "string",
+      "description": "The item as the library names it now, for example: Perfect Blue (1998)."
+    },
+    "summary": {
+      "type": "string",
+      "description": "One plain sentence the owner reads first: what happened to the item."
+    },
+    "was": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "What was wrong, one problem per entry, in everyday words."
+    },
+    "did": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "What changed, one change per entry. Empty when nothing changed."
+    },
+    "checked": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "How the result was verified, one check per entry. Empty when nothing changed."
+    },
+    "left_alone": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "What you deliberately did not touch and why, one thing per entry."
+    },
+    "needs_you": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Only what stops the item from being finished: one question or decision per entry that the owner can answer in a single line, since the answer comes back as the job's note. Empty when nothing is needed."
+    },
+    "torrents_dropped": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Names of torrents removed from Transmission. Empty when none."
+    }
+  }
+}

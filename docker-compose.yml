@@ -1,0 +1,121 @@
+name: media-harvester
+
+x-egress-dns: &egress-dns
+  dns:
+    - 1.1.1.1
+    - 8.8.8.8
+
+networks:
+  default:
+    name: media-harvester
+
+services:
+  prowlarr:
+    <<: *egress-dns
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+    volumes:
+      - type: bind
+        source: /mnt/external_ssd/.media-harvester/config/prowlarr
+        target: /config
+    ports:
+      - "127.0.0.1:9696:9696"
+    depends_on:
+      - flaresolverr
+
+  flaresolverr:
+    <<: *egress-dns
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ}
+      - LOG_LEVEL=warning
+
+  transmission:
+    <<: *egress-dns
+    image: lscr.io/linuxserver/transmission:latest
+    container_name: transmission
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+    volumes:
+      - type: bind
+        source: /mnt/external_ssd/.media-harvester/config/transmission
+        target: /config
+      - ./scripts:/scripts:ro
+      - type: bind
+        source: /mnt/external_ssd
+        target: /mnt/external_ssd
+        bind:
+          propagation: rshared
+    ports:
+      - "127.0.0.1:9091:9091"
+      - "51413:51413"
+      - "51413:51413/udp"
+
+  jellyfin:
+    <<: *egress-dns
+    image: lscr.io/linuxserver/jellyfin:latest
+    container_name: jellyfin
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+    volumes:
+      - type: bind
+        source: /mnt/external_ssd/.media-harvester/config/jellyfin
+        target: /config
+      - type: bind
+        source: /mnt/external_ssd
+        target: /media
+        bind:
+          propagation: rslave
+    ports:
+      - "127.0.0.1:8096:8096"
+
+  harvester-api:
+    <<: *egress-dns
+    build:
+      context: ./harvester_api
+    container_name: harvester-api
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      - TZ=${TZ}
+      - PROWLARR_API_KEY=${PROWLARR_API_KEY}
+      - JELLYFIN_API_KEY=${JELLYFIN_API_KEY:-}
+      - DATA_DIR=/data
+    volumes:
+      - type: bind
+        source: /mnt/external_ssd/.media-harvester/data
+        target: /data
+    depends_on:
+      - prowlarr
+      - transmission
+      - jellyfin
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - harvester-api
+
+volumes:
+  caddy_data:
+  caddy_config:

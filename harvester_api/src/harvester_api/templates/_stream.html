@@ -1,0 +1,217 @@
+<div id="stream-root" hx-ext="sse" sse-connect="/stream?q={{ query|urlencode }}&media_type={{ media_type }}" sse-close="done">
+  <h2 class="query">{{ query }} <span class="sub">{{ media_type }}</span></h2>
+
+  <div class="sortbar" role="tablist" aria-label="sort">
+    <button type="button" role="tab" data-mode="faster" aria-pressed="false"><span class="name">{{ t("sort.faster") }}</span><span class="desc">{{ t("sort.faster.desc") }}</span></button>
+    <button type="button" role="tab" data-mode="optimal" aria-pressed="true"><span class="name">{{ t("sort.optimal") }}</span><span class="desc">{{ t("sort.optimal.desc") }}</span></button>
+    <button type="button" role="tab" data-mode="quality" aria-pressed="false"><span class="name">{{ t("sort.quality") }}</span><span class="desc">{{ t("sort.quality.desc") }}</span></button>
+  </div>
+
+  <ul class="results" id="results-list" data-sort="optimal"
+      sse-swap="result,done" hx-swap="beforeend"></ul>
+
+  <div id="load-more-wrap" hidden>
+    <button type="button" id="load-more" class="btn"></button>
+  </div>
+
+  <p class="footnote"><span class="pulse"></span> <span id="stream-status">{{ t("stream.streaming") }}</span></p>
+</div>
+
+<script id="stream-i18n" type="application/json">{{ js_strings | tojson }}</script>
+
+<!-- Inline on purpose: htmx swaps this fragment in, and the listeners below must be
+     attached before the sse-connect above delivers its first message. An external
+     script loads asynchronously and would race it. -->
+<script>
+(function () {
+    const root = document.getElementById("stream-root");
+    const list = document.getElementById("results-list");
+    const status = document.getElementById("stream-status");
+    if (!root || !list) return;
+    const I18N = JSON.parse(document.getElementById("stream-i18n").textContent || "{}");
+    const t = (k) => I18N[k] || k;
+
+    const GB = 1073741824;
+
+    function sortKey(li, mode) {
+      const seeders = parseInt(li.dataset.seeders || "0", 10);
+      const leechers = parseInt(li.dataset.leechers || "0", 10);
+      const size = parseInt(li.dataset.size || "0", 10);
+      const weak = seeders < 2 ? 1 : 0;
+      if (mode === "faster") return [weak, -seeders, -leechers];
+      if (mode === "quality") return [weak, -size];
+      const score = seeders * 10 + (size / GB) * 1;
+      return [weak, -score];
+    }
+
+    function cmp(a, b) {
+      for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+      }
+      return 0;
+    }
+
+    const PAGE_SIZE = 30;
+    let streamDone = false;
+    let visibleCount = PAGE_SIZE;
+    const enriched = new Set();
+    const inFlight = new Set();
+
+    function dataRows() {
+      return Array.from(list.children).filter((el) => el.dataset && el.dataset.seeders !== undefined);
+    }
+
+    function reorder() {
+      const mode = list.dataset.sort || "optimal";
+      const rows = dataRows();
+      const rest = Array.from(list.children).filter((el) => !(el.dataset && el.dataset.seeders !== undefined));
+      rows.sort((a, b) => cmp(sortKey(a, mode), sortKey(b, mode)));
+      const frag = document.createDocumentFragment();
+      rows.forEach((r, i) => {
+        if (parseInt(r.dataset.seeders || "0", 10) < 2) r.classList.add("dim");
+        else r.classList.remove("dim");
+        if (streamDone && i >= visibleCount) r.classList.add("hidden");
+        else r.classList.remove("hidden");
+        frag.appendChild(r);
+      });
+      rest.forEach((r) => frag.appendChild(r));
+      list.appendChild(frag);
+      if (streamDone) updateLoadMore(rows.length);
+    }
+
+    function updateLoadMore(total) {
+      const wrap = document.getElementById("load-more-wrap");
+      const btn = document.getElementById("load-more");
+      if (!wrap || !btn) return;
+      const remaining = Math.max(0, total - visibleCount);
+      if (remaining === 0) { wrap.hidden = true; return; }
+      wrap.hidden = false;
+      const step = Math.min(PAGE_SIZE, remaining);
+      btn.textContent = t("stream.loadmore").replace("{n}", String(step));
+    }
+
+    document.querySelectorAll(".sortbar button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".sortbar button").forEach((x) => x.setAttribute("aria-pressed", "false"));
+        btn.setAttribute("aria-pressed", "true");
+        list.dataset.sort = btn.dataset.mode;
+        reorder();
+        if (streamDone) enrichVisible();
+      });
+    });
+
+    document.getElementById("load-more").addEventListener("click", () => {
+      visibleCount += PAGE_SIZE;
+      reorder();
+      enrichVisible();
+    });
+
+    list.addEventListener("htmx:afterSwap", () => reorder());
+
+    function renderChips(slot, meta) {
+      if (!slot || !meta) return;
+      slot.innerHTML = "";
+      const frag = document.createDocumentFragment();
+      if (meta.resolution) {
+        const r = document.createElement("span");
+        const lo = /^(sd|480p|576p|720p)$/i.test(meta.resolution);
+        r.className = lo ? "chip res lo" : "chip res";
+        r.textContent = meta.resolution;
+        frag.appendChild(r);
+      }
+      const audio = Array.isArray(meta.audio_tracks) ? meta.audio_tracks : [];
+      if (audio.length) {
+        const a = document.createElement("span");
+        a.className = "chip";
+        const k = document.createElement("span");
+        k.className = "k";
+        k.textContent = t("chip.audio");
+        a.appendChild(k);
+        a.appendChild(document.createTextNode(audio.join(" · ")));
+        frag.appendChild(a);
+      }
+      const subs = Array.isArray(meta.subtitle_tracks) ? meta.subtitle_tracks : [];
+      if (subs.length) {
+        const s = document.createElement("span");
+        s.className = "chip subs";
+        const k = document.createElement("span");
+        k.className = "k";
+        k.textContent = t("chip.subs");
+        s.appendChild(k);
+        s.appendChild(document.createTextNode(subs.join(" · ")));
+        frag.appendChild(s);
+      }
+      slot.appendChild(frag);
+    }
+
+    function findRow(guid) {
+      const sel = 'li[data-guid="' + (window.CSS && CSS.escape ? CSS.escape(guid) : guid.replace(/"/g, '\\"')) + '"]';
+      return list.querySelector(sel);
+    }
+
+    function paintParsing(rows) {
+      rows.forEach((r) => {
+        const slot = r.querySelector("[data-chips]");
+        if (!slot || slot.children.length) return;
+        const ph = document.createElement("span");
+        ph.className = "chip parsing";
+        ph.textContent = t("chip.parsing");
+        slot.appendChild(ph);
+      });
+    }
+
+    function clearParsing(row) {
+      const slot = row.querySelector("[data-chips]");
+      if (!slot) return;
+      slot.querySelectorAll(".chip.parsing").forEach((c) => c.remove());
+    }
+
+    async function enrichVisible() {
+      const rows = dataRows().slice(0, visibleCount);
+      const targets = rows.filter((r) => {
+        const guid = r.dataset.guid;
+        return guid && !enriched.has(guid) && !inFlight.has(guid);
+      });
+      if (!targets.length) return;
+      const items = targets.map((r) => ({ guid: r.dataset.guid, title: r.dataset.title || "" }));
+      items.forEach((it) => inFlight.add(it.guid));
+      paintParsing(targets);
+      try {
+        const resp = await fetch("/chips", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ items }),
+        });
+        if (!resp.ok) throw new Error("chips " + resp.status);
+        const payload = await resp.json();
+        Object.keys(payload).forEach((guid) => {
+          const li = findRow(guid);
+          if (!li) return;
+          clearParsing(li);
+          renderChips(li.querySelector("[data-chips]"), payload[guid]);
+          enriched.add(guid);
+        });
+        targets.forEach((r) => clearParsing(r));
+      } catch (e) {
+        targets.forEach((r) => clearParsing(r));
+      } finally {
+        items.forEach((it) => inFlight.delete(it.guid));
+      }
+    }
+
+    root.addEventListener("htmx:sseBeforeMessage", (ev) => {
+      const type = ev.detail && ev.detail.type;
+      if (type === "done") {
+        ev.preventDefault();
+        streamDone = true;
+        status.textContent = t("stream.complete");
+        reorder();
+        enrichVisible();
+      }
+    });
+
+    root.addEventListener("htmx:sseError", () => {
+      status.textContent = t("stream.error");
+    });
+  })();
+</script>

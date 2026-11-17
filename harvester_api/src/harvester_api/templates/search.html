@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  {% include "_head.html" %}
+  <title>{{ brand }} &middot; {{ section }}</title>
+  <script src="https://unpkg.com/htmx.org@2.0.3"></script>
+  <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
+  <link rel="stylesheet" href="{{ static_url('css/stream.css') }}">
+</head>
+<body>
+  <main class="shell">
+    {% include "_masthead.html" %}
+
+    <div class="page-head">
+      <h1>~ {{ t("search.heading") }} ~</h1>
+    </div>
+
+    <form class="search" id="search-form" hx-get="/search/results" hx-target="#stream" hx-swap="innerHTML">
+      <input id="search-input" type="text" name="q" placeholder="{{ t('search.placeholder') }}" autofocus required>
+      <span class="media-toggle">
+        <label><input type="radio" name="media_type" value="movie" checked> {{ t("media.movie") }}</label>
+        <label><input type="radio" name="media_type" value="tv"> {{ t("media.tv") }}</label>
+      </span>
+      <button class="btn btn-primary" type="submit">{{ t("search.submit") }}</button>
+    </form>
+
+    <div id="trackers" hx-get="/media/trackers" hx-trigger="load, every 60s, htmx:sseClose from:body" hx-swap="innerHTML"></div>
+
+    <div id="stream"></div>
+
+    <div class="rainbow is-reversed" aria-hidden="true"></div>
+
+    <footer class="footer">
+      <nav>
+        <a href="/transmission/" target="_blank" rel="noopener">Transmission &#8599;</a>
+        {% include "_jellyfin_rescan.html" %}
+      </nav>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const trackers = document.getElementById("trackers");
+      let listOpen = false;
+      trackers.addEventListener("toggle", (ev) => { listOpen = ev.target.open; }, true);
+      trackers.addEventListener("htmx:afterSwap", () => {
+        const list = trackers.querySelector("details");
+        if (list) list.open = listOpen;
+      });
+    })();
+
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get("q");
+      const mediaType = params.get("media_type");
+      if (!q) return;
+      const form = document.getElementById("search-form");
+      const input = document.getElementById("search-input");
+      input.value = q;
+      if (mediaType === "tv") {
+        const tv = form.querySelector('input[name="media_type"][value="tv"]');
+        if (tv) tv.checked = true;
+      }
+      window.requestAnimationFrame(() => {
+        form.requestSubmit();
+      });
+    })();
+  </script>
+</body>
+</html>

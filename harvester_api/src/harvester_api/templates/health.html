@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  {% include "_head.html" %}
+  <title>{{ brand }} &middot; {{ section }}</title>
+  <link rel="stylesheet" href="{{ static_url('css/health.css') }}">
+</head>
+<body>
+  <main class="shell">
+    {% include "_masthead.html" %}
+
+    <div class="page-head">
+      <h1>~ {{ t("health.heading") }} ~</h1>
+      <p class="lede">{{ t("health.lede") }}</p>
+    </div>
+
+    <div class="column">
+      {% include "_health_guide.html" %}
+      <span class="status-line is-bad" id="health-status"></span>
+      <div class="health" id="health-panel">{% include "_health_panel.html" %}</div>
+    </div>
+
+    <div class="rainbow is-reversed" aria-hidden="true"></div>
+
+    <footer class="footer">
+      <nav>
+        <a href="/transmission/" target="_blank" rel="noopener">Transmission &#8599;</a>
+        {% include "_jellyfin_rescan.html" %}
+      </nav>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const POLL_MS = 5000;
+      const failed = {{ t("health.failed") | tojson }};
+      const panel = document.getElementById("health-panel");
+      const status = document.getElementById("health-status");
+
+      const refresh = async () => {
+        try {
+          const res = await fetch("/library/health/panel" + location.search);
+          if (res.ok) panel.innerHTML = await res.text();
+        } catch (err) {
+          /* the poll will try again */
+        }
+      };
+
+      const queue = async (url, fields) => {
+        status.textContent = "";
+        try {
+          const res = await fetch(url, { method: "POST", body: new URLSearchParams(fields) });
+          if (!res.ok) {
+            const payload = await res.json().catch(() => ({}));
+            throw new Error(typeof payload.detail === "string" ? payload.detail : failed);
+          }
+        } catch (err) {
+          status.textContent = err.message || failed;
+        }
+        refresh();
+      };
+
+      const showReport = (entry, open) => {
+        entry.querySelector(".job-report").hidden = !open;
+        entry.querySelector(".job-toggle").setAttribute("aria-expanded", String(open));
+      };
+
+      panel.addEventListener("click", (e) => {
+        const fix = e.target.closest("[data-fix]");
+        const audit = e.target.closest("[data-audit]");
+        const report = e.target.closest('a[href^="#job-"]');
+        const toggle = e.target.closest(".job-toggle");
+        if (report) {
+          const entry = document.getElementById(report.hash.slice(1));
+          if (entry) showReport(entry, true);
+        } else if (toggle) {
+          showReport(toggle.closest(".job"), toggle.getAttribute("aria-expanded") !== "true");
+        } else if (fix) {
+          fix.disabled = true;
+          queue("/library/doctor", { path: fix.dataset.fix });
+        } else if (audit) {
+          audit.disabled = true;
+          queue("/library/audit", {});
+        }
+      });
+
+      panel.addEventListener("submit", (e) => {
+        const hint = e.target.closest("[data-hint]");
+        if (!hint) return;
+        e.preventDefault();
+        hint.querySelector("button").disabled = true;
+        queue("/library/doctor", { path: hint.dataset.hint, note: hint.elements.note.value });
+      });
+
+      setInterval(() => {
+        const reading = panel.querySelector(".job-report:not([hidden])");
+        const typing = [...panel.querySelectorAll(".hint input")].some(
+          (field) => field.value || field === document.activeElement,
+        );
+        if (panel.querySelector("[data-pending]") && !reading && !typing) refresh();
+      }, POLL_MS);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+{
+	auto_https off
+}
+
+:80 {
+	log
+
+	@bareProwlarr path /prowlarr
+	redir @bareProwlarr /prowlarr/
+
+	@bareTransmission path /transmission
+	redir @bareTransmission /transmission/
+
+	@bareJellyfin path /jellyfin
+	redir @bareJellyfin /jellyfin/
+
+	handle /prowlarr/* {
+		reverse_proxy prowlarr:9696
+	}
+
+	handle /transmission/* {
+		reverse_proxy transmission:9091
+	}
+
+	handle /jellyfin/* {
+		reverse_proxy jellyfin:8096
+	}
+
+	handle {
+		reverse_proxy harvester-api:8000 {
+			flush_interval -1
+		}
+	}
+}

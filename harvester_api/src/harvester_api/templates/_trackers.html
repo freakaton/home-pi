@@ -1,0 +1,50 @@
+{%- macro site(indexer) -%}
+  {%- if indexer.url -%}
+    <a href="{{ indexer.url }}" target="_blank" rel="noopener noreferrer">{{ indexer.name }}</a>
+  {%- else -%}
+    {{ indexer.name }}
+  {%- endif -%}
+{%- endmacro -%}
+{%- macro retry(outage) -%}
+  {%- if outage.retry_minutes < 60 -%}
+    {{ t("search.retry_min") | replace("{n}", outage.retry_minutes) }}
+  {%- else -%}
+    {{ t("search.retry_hours") | replace("{n}", (outage.retry_minutes / 60) | round | int) }}
+  {%- endif -%}
+{%- endmacro -%}
+{%- if trackers is none -%}
+<div class="trackers" role="status">
+  <p>{{ t("search.prowlarr_down") }}</p>
+</div>
+{%- elif trackers -%}
+{%- set down = trackers | selectattr("outage") | list -%}
+{%- if down -%}
+<div class="trackers" role="status">
+  <p>{{ t("search.skipped") }}</p>
+  <ul>
+    {%- for tracker in down %}
+    <li><b>{{ site(tracker.indexer) }}</b> <span>{{ retry(tracker.outage) }}</span></li>
+    {%- endfor %}
+  </ul>
+</div>
+{%- endif -%}
+<details class="tracker-list">
+  <summary>{{ t("search.trackers") | replace("{up}", (trackers | length) - (down | length)) | replace("{n}", trackers | length) }}</summary>
+  <ul>
+    {%- for tracker in trackers %}
+    <li>
+      <span><span class="dot{% if tracker.outage %} is-down{% endif %}"></span>{{ site(tracker.indexer) }}</span>
+      <span>
+        {%- if tracker.outage -%}
+          {{ t("search.tracker_down") }}
+          {%- if tracker.outage.since %} &middot; {{ t("search.tracker_since") | replace("{date}", tracker.outage.since | local_time) }}{% endif %}
+          &middot; {{ retry(tracker.outage) }}
+        {%- else -%}
+          {{ t("search.tracker_ok") }}
+        {%- endif -%}
+      </span>
+    </li>
+    {%- endfor %}
+  </ul>
+</details>
+{%- endif -%}

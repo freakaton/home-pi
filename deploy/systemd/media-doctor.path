@@ -1,0 +1,9 @@
+[Unit]
+Description=Start the media doctor worker when a job is queued
+
+[Path]
+PathExists=/mnt/external_ssd/.media-harvester/data/media-doctor/wake
+Unit=media-doctor.service
+
+[Install]
+WantedBy=multi-user.target

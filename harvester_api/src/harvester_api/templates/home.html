@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  {% include "_head.html" %}
+  <title>{{ brand }}</title>
+</head>
+<body>
+  {% from "_glyphs.html" import glyph %}
+  <main class="shell">
+    {% include "_masthead.html" %}
+
+    <div class="page-head">
+      <h2>~ {{ t("hub.heading") }} ~</h2>
+    </div>
+
+    <ul class="tools">
+      {% for tool in tools %}
+      <li>
+        <a class="tool" href="{{ tool.href }}"{% if tool.external %} target="_blank" rel="noopener"{% endif %}>
+          {{ glyph(tool.icon) }}
+          <span class="name">{{ t("tool." ~ tool.slug ~ ".name") }}{% if tool.external %} &#8599;{% endif %}</span>
+          <span class="desc">{{ t("tool." ~ tool.slug ~ ".desc") }}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+
+    <div class="rainbow is-reversed" aria-hidden="true"></div>
+
+    <footer class="footer">
+      <nav>
+        <a href="/prowlarr/" target="_blank" rel="noopener">Prowlarr &#8599;</a>
+        {% include "_jellyfin_rescan.html" %}
+      </nav>
+    </footer>
+  </main>
+</body>
+</html>

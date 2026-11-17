@@ -1,0 +1,50 @@
+<button type="button" class="rescan" id="jf-rescan"
+        data-idle="{{ t('jellyfin.rescan') }}"
+        data-busy="{{ t('jellyfin.rescanning') }}"
+        data-done="{{ t('jellyfin.rescan_done') }}"
+        data-fail="{{ t('jellyfin.rescan_failed') }}"><span class="jf-label">{{ t("jellyfin.rescan") }}</span> <span class="arrow">&#8635;</span></button>
+<script>
+  (function () {
+    const btn = document.getElementById("jf-rescan");
+    if (!btn) return;
+    const label = btn.querySelector(".jf-label");
+    const MIN_BUSY_MS = 5000;
+    const POLL_MS = 3000;
+
+    const show = (key) => { label.textContent = btn.dataset[key]; };
+    const settle = (key) => {
+      show(key);
+      btn.disabled = false;
+      setTimeout(() => show("idle"), 4000);
+    };
+
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      show("busy");
+      const startedAt = Date.now();
+      try {
+        const res = await fetch("/library/rescan", { method: "POST" });
+        if (!res.ok) throw new Error("rescan " + res.status);
+      } catch (err) {
+        settle("fail");
+        return;
+      }
+      const poll = setInterval(async () => {
+        try {
+          const res = await fetch("/library/scan-status");
+          if (!res.ok) throw new Error("status " + res.status);
+          const { running } = await res.json();
+          // the task takes a moment to flip out of Idle — don't call it done too early
+          if (!running && Date.now() - startedAt > MIN_BUSY_MS) {
+            clearInterval(poll);
+            settle("done");
+          }
+        } catch (err) {
+          clearInterval(poll);
+          settle("fail");
+        }
+      }, POLL_MS);
+    });
+  })();
+</script>

@@ -1,0 +1,35 @@
+# home-pi: contributor notes
+
+## Layout
+
+- `harvester_api/`: the web app (FastAPI, Jinja/HTMX). Code is split into layers that only import
+  downwards: `domain` at the bottom, `integrations` and `web` beside each other above it, `features`
+  on top. `tests/test_layering.py` enforces it.
+- `harvester_api/src/harvester_api/features/<name>/`: one folder per feature (`search`, `library`,
+  `home`), each with its own router.
+- `.claude/skills/media-doctor/`: the skill that checks and repairs library items, plus
+  `scripts/audit.py`, its read-only checker.
+- `scripts/`: the Transmission download hook and the media-doctor worker and queue.
+- `deploy/`: host-side install script and systemd units for the media-doctor worker.
+
+## Checks
+
+Run from `harvester_api/` before opening a PR:
+
+```
+uv run ruff check . && uv run ruff format --check .
+uv run mypy
+uv run pytest
+```
+
+From the repo root, `docker compose config -q` must pass and `docker compose build` must succeed.
+
+## Conventions
+
+- Type-hint every function's inputs and output.
+- No docstrings, and comments only where the code would otherwise surprise a reader.
+- Pass Pydantic models or dataclasses around, not plain dicts.
+- UI strings live in `web/i18n/locales/en.py`; templates call `t("key")`.
+- Add a behaviour test for logic that could regress. Don't test framework boilerplate.
+- Never name, rank or recommend specific trackers in code, tests, docs or screenshots. Tests use
+  made-up indexer names; demos use public-domain films.

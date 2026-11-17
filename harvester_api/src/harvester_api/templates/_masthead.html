@@ -1,0 +1,21 @@
+{% from "_glyphs.html" import glyph %}
+<header class="masthead{% if not section %} is-hero{% endif %}">
+  {% if section %}
+  <a class="logo" href="/" aria-label="{{ brand }} home">
+    {{ glyph("house") }}
+    <span class="brand">{{ brand }}</span>
+  </a>
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a href="/">{{ t("nav.all_tools") }}</a> <span aria-hidden="true">&rsaquo;</span> {{ section }}
+  </nav>
+  {% else %}
+  {{ glyph("house") }}
+  <div class="hero-title">
+    {{ glyph("star") }}
+    <h1 class="brand">{{ brand }}</h1>
+    {{ glyph("star") }}
+  </div>
+  <p class="welcome">{{ t("hub.welcome") }}</p>
+  {% endif %}
+</header>
+<div class="rainbow" aria-hidden="true"></div>

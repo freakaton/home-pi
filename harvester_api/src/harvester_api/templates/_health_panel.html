@@ -1,0 +1,219 @@
+{% macro when(moment) -%}
+<time datetime="{{ moment.isoformat() }}">{{ moment | local_time }}</time>
+{%- endmacro %}
+
+{% macro job_title(job) -%}
+{% if job.kind == "audit" %}{{ t("health.kind.audit") }}{% else %}{{ job.name }}{% endif %}
+{%- endmacro %}
+
+{% macro fill(text, values) -%}
+{% set filled = namespace(text=text) %}
+{%- for name, value in values.items() %}{% set filled.text = filled.text | replace("{" ~ name ~ "}", value | string) %}{% endfor -%}
+{{ filled.text }}
+{%- endmacro %}
+
+{% macro outcome(job) -%}
+{% set details = job.details %}
+{%- if job.status == "failed" %}{{ t("health.state.failed") }}
+{%- elif details %}{{ t("health.outcome." ~ details.outcome) }}
+{%- else %}{{ t("health.state.done") }}{% endif %}
+{%- endmacro %}
+
+{% macro report_part(name, entries) -%}
+{% if entries %}
+<dt>{{ t("health.report." ~ name) }}</dt>
+<dd><ul>{% for entry in entries %}<li>{{ entry }}</li>{% endfor %}</ul></dd>
+{% endif %}
+{%- endmacro %}
+
+{% macro report(job) -%}
+{% set details = job.details %}
+{% if details %}
+<div class="report">
+  <p class="report-summary">{{ details.summary }}</p>
+  <dl class="kv">
+    {{ report_part("needs_you", details.needs_you) }}
+    {{ report_part("was", details.was) }}
+    {{ report_part("did", details.did) }}
+    {{ report_part("checked", details.checked) }}
+    {{ report_part("left_alone", details.left_alone) }}
+    {{ report_part("torrents_dropped", details.torrents_dropped) }}
+    {{ report_part("title", [details.title] if details.title and details.title != job.name else []) }}
+    {{ report_part("note", [job.note] if job.note else []) }}
+  </dl>
+</div>
+{% else %}
+<pre class="report-text">{{ job.report or t("health.no_report") }}</pre>
+{% endif %}
+{%- endmacro %}
+
+<div class="actions">
+  <button class="btn btn-primary" type="button" data-audit{% if health.auditing %} disabled{% endif %}>
+    {{ t("health.audit_running") if health.auditing else t("health.audit_now") }}
+  </button>
+  <span class="status-line">
+    {% if health.checked_at %}{{ t("health.checked") }} {{ when(health.checked_at) }}{% else %}{{ t("health.never") }}{% endif %}
+  </span>
+</div>
+
+{% for note in health.notes %}
+<p class="health-note">{{ note }}</p>
+{% endfor %}
+
+{% if health.checked_at %}
+<ul class="tally">
+  {% for severity, count in health.counts.items() %}
+  <li class="is-{{ severity }}"><a href="#found"><b>{{ count }}</b> {{ t("health.tally." ~ severity) }}</a></li>
+  {% endfor %}
+  <li class="is-clean"><b>{{ health.clean }}</b> {{ t("health.tally.clean") }}</li>
+</ul>
+{% endif %}
+
+{% if health.pending %}
+<section class="panel now" data-pending>
+  <h2>{{ t("health.now") }}</h2>
+  <ul class="jobs">
+    {% for job in health.pending %}
+    <li>
+      <span class="dot{% if job.status != 'running' %} is-off{% endif %}"></span>
+      <span class="job-name">{{ job_title(job) }}</span>
+      <span class="meta">{{ t("health.state." ~ job.status) }} &middot; {{ t("health.source." ~ job.source) }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if health.history %}
+<section class="panel history">
+  <h2>{{ t("health.history") }}</h2>
+  <table class="history-table">
+    <thead>
+      <tr>
+        <th scope="col">{{ t("health.col.item") }}</th>
+        <th scope="col">{{ t("health.col.outcome") }}</th>
+        <th scope="col">{{ t("health.col.finished") }}</th>
+        <th scope="col" class="is-wide">{{ t("health.col.took") }}</th>
+        <th scope="col" class="is-wide">{{ t("health.col.source") }}</th>
+        <th scope="col" class="is-num">{{ t("health.col.cost") }}</th>
+      </tr>
+    </thead>
+    {% for job in health.history %}
+    {% set details = job.details %}
+    <tbody class="job" id="job-{{ job.id }}">
+      <tr class="job-row">
+        <th scope="row">
+          <button class="job-toggle" type="button" aria-expanded="false" aria-controls="job-{{ job.id }}-report">
+            <span class="dot{% if job.status == 'failed' %} is-bad{% elif details and details.outcome == 'partly_fixed' %} is-part{% elif details and details.outcome == 'unchanged' %} is-off{% endif %}"></span>
+            <span class="job-name">{{ job_title(job) }}</span>
+          </button>
+        </th>
+        <td>
+          {% if details and details.needs_you %}<span class="sev is-review">{{ t("health.needs_you") }}</span>{% endif %}
+          {{ outcome(job) }}
+        </td>
+        <td class="meta">{% if job.finished_at %}{{ when(job.finished_at) }}{% endif %}</td>
+        <td class="meta is-wide">{% if job.duration %}{{ job.duration | short_duration }}{% endif %}</td>
+        <td class="meta is-wide">{{ t("health.source." ~ job.source) }}</td>
+        <td class="meta is-num">{% if job.cost_usd is not none %}&asymp; {{ job.cost_usd | approx_usd }}{% endif %}</td>
+      </tr>
+      <tr class="job-report" id="job-{{ job.id }}-report" hidden>
+        <td colspan="6">
+          {% if job.error %}<p class="job-error">{{ job.error }}</p>{% endif %}
+          {% if job.kind == "fix" %}{{ report(job) }}{% endif %}
+          {% if job.cost_usd is not none %}
+          <p class="meta usage">
+            {{ fill(t("health.usage"), {
+              "cost": job.cost_usd | approx_usd,
+              "tokens": job.tokens | compact_number,
+              "input": job.input_tokens | compact_number,
+              "output": job.output_tokens | compact_number,
+              "cache_read": job.cache_read_tokens | compact_number,
+              "cache_write": job.cache_write_tokens | compact_number,
+              "model": job.model,
+            }) }}
+          </p>
+          {% endif %}
+        </td>
+      </tr>
+    </tbody>
+    {% endfor %}
+  </table>
+  {% if health.earlier %}
+  <p class="meta more"><a href="?history=all">{{ t("health.history_all") | replace("{n}", health.earlier | string) }}</a></p>
+  {% endif %}
+  <p class="meta spend">
+    {% if health.spend.runs %}
+    <b>{{ fill(t("health.spend"), {
+      "days": health.spend.days,
+      "cost": health.spend.cost_usd | approx_usd,
+      "tokens": health.spend.tokens | compact_number,
+      "runs": health.spend.runs,
+    }) }}</b>
+    {% endif %}
+    {{ t("health.spend_note") }}
+  </p>
+</section>
+{% endif %}
+
+{% if health.items %}
+{% set reports = health.history | map(attribute="id") | list %}
+<section>
+  <h2 class="section-title" id="found">{{ t("health.found") }}</h2>
+  <ul class="items">
+    {% for item in health.items %}
+    {% set busy = item.path in health.busy_paths %}
+    {% set last = health.last_fixes.get(item.path) %}
+    <li class="item is-{{ item.severity }}">
+      <div class="item-head">
+        <span class="item-name">{{ item.name }}</span>
+        {% if item.fixable and (busy or not last) %}
+        <button class="btn" type="button" data-fix="{{ item.path }}"{% if busy %} disabled{% endif %}>
+          {{ t("health.fix_pending") if busy else t("health.fix") }}
+        </button>
+        {% endif %}
+      </div>
+      <p class="meta">
+        <span class="sev">{{ t("health.group." ~ item.severity) }}</span>
+        {{ t("media.movie") if item.kind == "movie" else t("media.tv_series") }}
+        &middot; {{ t("health.videos") | replace("{n}", item.videos | string) }}
+        {%- if item.torrent %} &middot; {{ t("health.seeded") }} {{ item.torrent }}{% endif %}
+        {%- if item.jellyfin %} &middot; jellyfin: {{ item.jellyfin }}{% endif %}
+      </p>
+      <ul class="findings">
+        {% for finding in item.problem_findings %}
+        <li>
+          <span class="sev is-{{ finding.severity }}">{{ finding.code }}{% if finding.count > 1 %} &times;{{ finding.count }}{% endif %}</span>
+          {{ finding.detail }}
+        </li>
+        {% endfor %}
+      </ul>
+      {% if last and not busy %}
+      {% set details = last.details %}
+      <div class="visit">
+        <p class="meta">
+          {{ t("health.visit") }} {{ when(last.finished_at) }} &middot; {{ outcome(last) }}
+          {%- if last.id in reports %} &middot; <a href="#job-{{ last.id }}">{{ t("health.visit.report") }}</a>{% endif %}
+        </p>
+        {% if last.error %}<p class="job-error">{{ last.error }}</p>{% endif %}
+        {% if details and details.needs_you %}
+        <p class="needs-title">{{ t("health.report.needs_you") }}</p>
+        <ul class="needs">{% for question in details.needs_you %}<li>{{ question }}</li>{% endfor %}</ul>
+        {% else %}
+        <p class="stuck">{{ t("health.stuck") }}</p>
+        {% endif %}
+        {% if item.fixable %}
+        <form class="hint" data-hint="{{ item.path }}">
+          <input type="text" name="note" maxlength="500" autocomplete="off" placeholder="{{ t("health.hint.placeholder") }}" aria-label="{{ t("health.hint.placeholder") }}">
+          <button class="btn" type="submit">{{ t("health.hint.send") }}</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% elif health.checked_at %}
+<p class="status-line">{{ t("health.all_clear") | replace("{n}", health.clean | string) }}</p>
+{% endif %}

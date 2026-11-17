@@ -1,0 +1,15 @@
+{% macro glyph(name) -%}
+{%- if name == "house" -%}
+<img class="clipart" src="/static/clipart/house.svg" alt="">
+{%- elif name == "star" -%}
+<img class="clipart" src="/static/clipart/star.svg" alt="">
+{%- elif name == "stalk" -%}
+<img class="clipart" src="/static/clipart/stalk.svg" alt="">
+{%- elif name == "down" -%}
+<img class="clipart" src="/static/clipart/down.svg" alt="">
+{%- elif name == "play" -%}
+<img class="clipart" src="/static/clipart/play.svg" alt="">
+{%- elif name == "doctor" -%}
+<img class="clipart" src="/static/clipart/doctor.svg" alt="">
+{%- endif -%}
+{%- endmacro %}

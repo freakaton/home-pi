@@ -1,0 +1,12 @@
+.artifacts/
+.idea/
+.DS_Store
+__pycache__/
+*.pyc
+.env
+config/
+data/
+.pytest_cache/
+.venv/
+.mypy_cache/
+.ruff_cache/
