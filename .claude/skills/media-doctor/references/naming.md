@@ -11,7 +11,7 @@ episode numbers · extras · after any rename.
 
 ## What Jellyfin wants
 
-```
+```text
 Movies/Title (Year).mkv
 TV_Shows/Show Name (Year)/Season 01/Show Name S01E01.mkv
 TV_Shows/Show Name (Year)/Season 00/Show Name S00E01.mkv        specials
@@ -125,8 +125,8 @@ In order of preference:
 
    Use `RemoteSearch/Apply`, not a plain item update: updating `ProviderIds` alone sets the id but
    tends to leave the old display name and artwork. Jellyfin sees the library under `/media/…`, not
-   `/mnt/external_ssd/…`. The API lives under the `/jellyfin` prefix and only accepts the key in that `Authorization` header —
-   `X-Emby-Token` and `?api_key=` get a 401 on Jellyfin 12.
+   `/mnt/external_ssd/…`. The API lives under the `/jellyfin` prefix and only accepts the key in
+   that `Authorization` header — `X-Emby-Token` and `?api_key=` get a 401 on Jellyfin 12.
 
 `jellyfin-missing` on something that finished downloading minutes ago just means the scan has not
 run — trigger it and re-audit. On an older item it means Jellyfin cannot treat it as media at all

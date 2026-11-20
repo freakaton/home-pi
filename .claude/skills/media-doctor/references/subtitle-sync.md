@@ -5,7 +5,7 @@ film. The three causes look different and are fixed differently, so measure befo
 anything.
 
 | What the user sees | Cause | Measured as |
-|---|---|---|
+| --- | --- | --- |
 | Always early or late by the same amount | Different intro/logo length | offset ≠ 0, scale 1.000 |
 | Fine at the start, steadily worse | Subtitle timed for another frame rate (PAL 25 fps vs film 23.976) | scale ≈ 1.043 or 0.959 |
 | Fine, then suddenly off after some scene | Different cut (extended, censored, ad breaks) | nothing consistent — see "Different cut" |

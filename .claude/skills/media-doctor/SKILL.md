@@ -87,7 +87,7 @@ unattended worker and an interactive run are different users cleaning up after e
 ## Which reference to read
 
 | Finding or symptom | Read |
-|---|---|
+| --- | --- |
 | `sidecar-subs`, `sidecar-audio`, `default-audio`, `untagged-*`, garbled Cyrillic, multi-part film | `references/tracks.md` |
 | `container`, `video-codec`, `unreadable`, "it will not play" | `references/tracks.md` (playback section) |
 | `dvd-structure`, `disc-image`, `bluray-structure` | `references/dvd.md` |
@@ -143,10 +143,11 @@ exact path.
   and folder restructuring go through Transmission and keep seeding.
 - Never touch an item whose audit says `incomplete`.
 
-**Ask before:** deleting anything other than what a verified fix replaces; removing a torrent for any reason other than the one above;
-re-encoding video or audio; restructuring a whole show with many seasons; any fix where you are
-unsure what the title actually is. Everything else — lossless muxing, flag and tag fixes, renames
-and moves through Transmission, extras folders, junk (`._*`, `.DS_Store`) — just do and report.
+**Ask before:** deleting anything other than what a verified fix replaces; removing a torrent for
+any reason other than the one above; re-encoding video or audio; restructuring a whole show with
+many seasons; any fix where you are unsure what the title actually is. Everything else — lossless
+muxing, flag and tag fixes, renames and moves through Transmission, extras folders, junk (`._*`,
+`.DS_Store`) — just do and report.
 
 **mkvmerge exit codes:** 0 clean, 1 finished with warnings (the file is usually fine — read them),
 2 failed. Do not run these scripts under `set -e`; a warning would abort the job halfway.
@@ -190,7 +191,7 @@ environment. Anything that needs more than that (mounting a disc image) is a "ne
 
 Keep it short and concrete — the user will read it on the way to the couch.
 
-```
+```text
 <Item as the library now names it>
   was:    what was wrong, in plain words
   did:    what changed (tracks added, renamed from → to, offset applied)
