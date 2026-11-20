@@ -14,7 +14,8 @@ concurrency:
 permissions:
   contents: read
 
-# Every check step is non-blocking (continue-on-error) until the codebase passes them.
+# Later stages run even if an earlier one failed (!cancelled()), so every failure shows up in one run.
+# Drop those conditions to make each stage gate the next.
 jobs:
   linters:
     name: Linters
@@ -29,14 +30,14 @@ jobs:
           cache-dependency-glob: harvester_api/uv.lock
       - name: Check the lockfile is up to date
         run: uv lock --check --project harvester_api
-        continue-on-error: true
       - name: Pre-commit hooks
+        if: ${{ !cancelled() }}
         run: uvx pre-commit run --all-files --show-diff-on-failure
-        continue-on-error: true
 
   pyright:
     name: Pyright
     needs: linters
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -53,11 +54,11 @@ jobs:
         run: uv sync --frozen
       - name: Pyright type check
         run: uv run pyright
-        continue-on-error: true
 
   tests:
     name: Tests
     needs: pyright
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -74,8 +75,8 @@ jobs:
         run: uv sync --frozen
       - name: Run tests
         run: uv run coverage run -m pytest
-        continue-on-error: true
       - name: Upload coverage data
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: coverage-data
@@ -86,6 +87,7 @@ jobs:
   coverage:
     name: Coverage (at least 95%)
     needs: tests
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
@@ -107,4 +109,3 @@ jobs:
           path: harvester_api
       - name: Coverage report
         run: uv run coverage report
-        continue-on-error: true
