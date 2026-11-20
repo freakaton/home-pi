@@ -44,6 +44,28 @@ in `/mnt/external_ssd/.media-harvester`, and uid/gid 1000. Configurable paths ar
    `script-torrent-done-filename` at `/scripts/torrent-done.sh`.
 6. Optional: `sudo deploy/install-media-doctor.sh` for the library doctor.
 
+### Forcing public DNS
+
+Containers resolve names through the host's DNS. If your ISP's resolver blocks or hijacks lookups
+for your indexers, add a `docker-compose.override.yml` next to `docker-compose.yml`; Compose merges
+it automatically:
+
+```yaml
+x-public-dns: &public-dns
+  dns:
+    - 1.1.1.1
+    - 8.8.8.8
+
+services:
+  prowlarr: *public-dns
+  flaresolverr: *public-dns
+  transmission: *public-dns
+  jellyfin: *public-dns
+  harvester-api: *public-dns
+```
+
+Then `docker compose up -d`. Leave it out if your router serves local names or blocks outbound DNS.
+
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup,
