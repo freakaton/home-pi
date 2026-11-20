@@ -1,18 +1,12 @@
 ---
 name: media-harvester
 
-x-egress-dns: &egress-dns
-  dns:
-    - 1.1.1.1
-    - 8.8.8.8
-
 networks:
   default:
     name: media-harvester
 
 services:
   prowlarr:
-    <<: *egress-dns
     image: lscr.io/linuxserver/prowlarr:latest
     container_name: prowlarr
     restart: unless-stopped
@@ -30,7 +24,6 @@ services:
       - flaresolverr
 
   flaresolverr:
-    <<: *egress-dns
     image: ghcr.io/flaresolverr/flaresolverr:latest
     container_name: flaresolverr
     restart: unless-stopped
@@ -39,7 +32,6 @@ services:
       - LOG_LEVEL=warning
 
   transmission:
-    <<: *egress-dns
     image: lscr.io/linuxserver/transmission:latest
     container_name: transmission
     restart: unless-stopped
@@ -63,7 +55,6 @@ services:
       - "51413:51413/udp"
 
   jellyfin:
-    <<: *egress-dns
     image: lscr.io/linuxserver/jellyfin:latest
     container_name: jellyfin
     restart: unless-stopped
@@ -84,7 +75,6 @@ services:
       - "127.0.0.1:8096:8096"
 
   harvester-api:
-    <<: *egress-dns
     build:
       context: .
       dockerfile: harvester_api/Dockerfile
