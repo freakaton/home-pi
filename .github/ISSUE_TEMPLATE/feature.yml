@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest something new or a change to how it works
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you're trying to do
+      description: The problem or situation, not the solution yet. "When I grab a series, I have to ..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you'd like to happen
+      description: How it should work from your side. A sketch or example helps.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you've tried instead
+      description: Workarounds, or other ways it could be solved.
