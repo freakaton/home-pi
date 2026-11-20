@@ -15,7 +15,8 @@
 
 ## Checks
 
-CI runs them as stages: linters → pyright → tests → coverage (at least 95%). The linters run
+CI runs them as stages: linters → pyright → tests → coverage (at least 95%), summed up by the
+`CI passed` check that `main` requires. The linters run
 through pre-commit over the whole repo: ruff, shellcheck, yamllint, actionlint, markdownlint and
 file hygiene. Before opening a PR, from the repo root:
 
@@ -25,7 +26,7 @@ uv run pyright
 uv run coverage run -m pytest && uv run coverage report
 ```
 
-`docker compose config -q` must pass and `docker compose build` must succeed.
+`docker compose config -q` must pass (CI checks it with the linters) and `docker compose build` must succeed.
 
 ## Conventions
 

@@ -33,6 +33,7 @@ The layout and code conventions are in [AGENTS.md](AGENTS.md). Read it before yo
 ## Checks
 
 CI runs four stages on every pull request: linters, pyright, tests, and coverage (at least 95%).
+A pull request can merge only when the `CI passed` check, which sums them up, is green.
 Run the same checks locally before you push. From the repo root:
 
 ```shell
