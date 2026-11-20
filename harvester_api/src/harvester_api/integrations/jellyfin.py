@@ -1,6 +1,6 @@
 import httpx
 
-from ..settings import settings
+from harvester_api.settings import settings
 
 SCAN_TASK_KEY = "RefreshLibrary"
 
@@ -29,6 +29,4 @@ class JellyfinClient:
             timeout=30.0,
         )
         resp.raise_for_status()
-        return any(
-            task.get("Key") == SCAN_TASK_KEY and task.get("State") != "Idle" for task in resp.json()
-        )
+        return any(task.get("Key") == SCAN_TASK_KEY and task.get("State") != "Idle" for task in resp.json())

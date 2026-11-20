@@ -16,6 +16,13 @@ INTERRUPTED = "interrupted: the worker was stopped mid-run"
 
 
 @dataclass
+class Outcome:
+    status: str
+    exit_code: int
+    error: str
+
+
+@dataclass
 class Run:
     report: str = ""
     report_json: str = ""
@@ -47,14 +54,11 @@ def open_db(root: Path) -> Iterator[sqlite3.Connection]:
 def claim(root: Path) -> None:
     with open_db(root) as db:
         job = db.execute(
-            "SELECT id, kind, source, path, note FROM jobs"
-            " WHERE status = 'queued' ORDER BY rowid LIMIT 1"
+            "SELECT id, kind, source, path, note FROM jobs WHERE status = 'queued' ORDER BY rowid LIMIT 1"
         ).fetchone()
         if job is None:
             return
-        db.execute(
-            "UPDATE jobs SET status = 'running', started_at = ? WHERE id = ?", (now(), job["id"])
-        )
+        db.execute("UPDATE jobs SET status = 'running', started_at = ? WHERE id = ?", (now(), job["id"]))
     print(json.dumps(dict(job), ensure_ascii=False))
 
 
@@ -78,28 +82,25 @@ def read_run(output: Path | None) -> Run:
         input_tokens=sum(int(used.get("inputTokens", 0)) for used in models.values()),
         output_tokens=sum(int(used.get("outputTokens", 0)) for used in models.values()),
         cache_read_tokens=sum(int(used.get("cacheReadInputTokens", 0)) for used in models.values()),
-        cache_write_tokens=sum(
-            int(used.get("cacheCreationInputTokens", 0)) for used in models.values()
-        ),
+        cache_write_tokens=sum(int(used.get("cacheCreationInputTokens", 0)) for used in models.values()),
         cost_usd=raw.get("total_cost_usd"),
     )
 
 
-def finish(root: Path, job_id: str, status: str, exit_code: int, error: str, run: Run) -> None:
+def finish(root: Path, job_id: str, outcome: Outcome, run: Run) -> None:
     with open_db(root) as db:
         db.execute(
             "UPDATE jobs SET status = ?, finished_at = ?, exit_code = ?, error = ?,"
             " report = ?, report_json = ?, model = ?, input_tokens = ?, output_tokens = ?,"
             " cache_read_tokens = ?, cache_write_tokens = ?, cost_usd = ? WHERE id = ?",
-            (status, now(), exit_code, error, *astuple(run), job_id),
+            (outcome.status, now(), outcome.exit_code, outcome.error, *astuple(run), job_id),
         )
 
 
 def fail_interrupted(root: Path) -> None:
     with open_db(root) as db:
         db.execute(
-            "UPDATE jobs SET status = 'failed', finished_at = ?, exit_code = 1, error = ?"
-            " WHERE status = 'running'",
+            "UPDATE jobs SET status = 'failed', finished_at = ?, exit_code = 1, error = ? WHERE status = 'running'",
             (now(), INTERRUPTED),
         )
 
@@ -133,8 +134,8 @@ def main() -> None:
     elif args.command == "fail-interrupted":
         fail_interrupted(args.root)
     elif args.command == "finish":
-        run = read_run(args.claude_output)
-        finish(args.root, args.job_id, args.status, args.exit_code, args.error, run)
+        outcome = Outcome(status=args.status, exit_code=args.exit_code, error=args.error)
+        finish(args.root, args.job_id, outcome, read_run(args.claude_output))
     else:
         save_audit(args.root, args.audit)
 

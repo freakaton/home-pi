@@ -2,8 +2,8 @@ from typing import Any
 
 import httpx
 
-from ..domain.torrents import Indexer, IndexerStatus, SearchResult
-from ..settings import settings
+from harvester_api.domain.torrents import Indexer, IndexerStatus, SearchResult
+from harvester_api.settings import settings
 
 
 def _site_url(row: dict[str, Any]) -> str | None:

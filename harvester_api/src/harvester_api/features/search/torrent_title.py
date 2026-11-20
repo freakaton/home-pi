@@ -1,6 +1,6 @@
 import re
 
-from ...domain.torrents import TorrentMeta
+from harvester_api.domain.torrents import TorrentMeta
 
 _RES_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b2160p\b|\b4k\b|\buhd\b", re.IGNORECASE), "2160p"),

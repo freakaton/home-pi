@@ -7,10 +7,7 @@ def test_every_language_is_present() -> None:
 
 def test_no_empty_translations() -> None:
     blank = [
-        f"{lang}:{key}"
-        for lang, catalog in LOCALES.items()
-        for key, value in catalog.items()
-        if not value.strip()
+        f"{lang}:{key}" for lang, catalog in LOCALES.items() for key, value in catalog.items() if not value.strip()
     ]
     assert not blank
 

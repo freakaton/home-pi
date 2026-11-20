@@ -1,10 +1,11 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from ... import deps
-from ...web.templating import base_context, templates
+from harvester_api import deps
+from harvester_api.web.templating import base_context, templates
+
 from . import doctor
 from .models import LOSSLESS_REVIEW_CODES, Job
 
@@ -58,18 +59,18 @@ def library_health_panel(request: Request, history: HistoryRange = "recent") -> 
 
 @router.post("/doctor")
 def library_doctor(
-    path: str = Form(...),
-    source: Literal["button", "download"] = Form("button"),
-    note: str = Form("", max_length=NOTE_LENGTH),
+    path: Annotated[str, Form()],
+    source: Annotated[Literal["button", "download"], Form()] = "button",
+    note: Annotated[str, Form(max_length=NOTE_LENGTH)] = "",
 ) -> Job:
     try:
         return doctor.enqueue_fix(path, source, " ".join(note.split()))
-    except doctor.NotALibraryItem as exc:
+    except doctor.NotALibraryItemError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post("/audit")
-def library_audit(source: Literal["button", "timer"] = Form("button")) -> Job:
+def library_audit(source: Annotated[Literal["button", "timer"], Form()] = "button") -> Job:
     return doctor.enqueue("audit", source)
 
 

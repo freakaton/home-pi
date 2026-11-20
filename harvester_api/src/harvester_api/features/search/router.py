@@ -1,17 +1,19 @@
 import logging
 from collections.abc import AsyncIterator
+from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from ... import deps
-from ...domain.media import MediaType
-from ...domain.torrents import SearchResult
-from ...settings import settings
-from ...web.i18n import catalog_for_js
-from ...web.sse import sse
-from ...web.templating import base_context, templates
+from harvester_api import deps
+from harvester_api.domain.media import MediaType
+from harvester_api.domain.torrents import SearchResult
+from harvester_api.settings import settings
+from harvester_api.web.i18n import catalog_for_js
+from harvester_api.web.sse import sse
+from harvester_api.web.templating import base_context, templates
+
 from .models import ChipsRequest, GrabRequest
 from .service import search_all_indexers, tracker_health
 from .torrent_title import parse_torrent_title
@@ -24,9 +26,7 @@ router = APIRouter()
 @router.get("/media", response_class=HTMLResponse)
 def search_page(request: Request) -> HTMLResponse:
     ctx = base_context(section_key="section.media")
-    return templates.TemplateResponse(
-        request, "search.html", ctx.merge(js_strings=catalog_for_js(ctx.lang))
-    )
+    return templates.TemplateResponse(request, "search.html", ctx.merge(js_strings=catalog_for_js(ctx.lang)))
 
 
 @router.get("/search")
@@ -50,15 +50,11 @@ def _render_result(request: Request, hit: SearchResult, media_type: MediaType) -
     if not hit.grab_url:
         return ""
     ctx = base_context()
-    return templates.get_template("_result.html").render(
-        **ctx.merge(request=request, hit=hit, media_type=media_type)
-    )
+    return templates.get_template("_result.html").render(**ctx.merge(request=request, hit=hit, media_type=media_type))
 
 
 @router.get("/stream")
-async def stream(
-    request: Request, prowlarr: deps.Prowlarr, q: str, media_type: MediaType
-) -> StreamingResponse:
+async def stream(request: Request, prowlarr: deps.Prowlarr, q: str, media_type: MediaType) -> StreamingResponse:
     async def event_stream() -> AsyncIterator[bytes]:
         async for hit in search_all_indexers(prowlarr, q):
             yield sse("result", _render_result(request, hit, media_type))
@@ -80,22 +76,18 @@ async def trackers_fragment(request: Request, prowlarr: deps.Prowlarr) -> HTMLRe
 
 @router.post("/chips", response_class=JSONResponse)
 async def chips(body: ChipsRequest) -> JSONResponse:
-    return JSONResponse(
-        {item.guid: parse_torrent_title(item.title).model_dump() for item in body.items}
-    )
+    return JSONResponse({item.guid: parse_torrent_title(item.title).model_dump() for item in body.items})
 
 
 @router.post("/grab", response_class=HTMLResponse)
 async def grab(
     request: Request,
     transmission: deps.Transmission,
-    download_url: str = Form(...),
-    media_type: MediaType = Form(...),
-    display_title: str = Form(...),
+    download_url: Annotated[str, Form()],
+    media_type: Annotated[MediaType, Form()],
+    display_title: Annotated[str, Form()],
 ) -> HTMLResponse:
-    grab_req = GrabRequest(
-        download_url=download_url, media_type=media_type, display_title=display_title
-    )
+    grab_req = GrabRequest(download_url=download_url, media_type=media_type, display_title=display_title)
     download_dir = settings.movies_dir if grab_req.media_type == "movie" else settings.tv_dir
     try:
         await transmission.add_torrent(grab_req.download_url, download_dir)

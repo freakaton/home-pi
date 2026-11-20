@@ -4,7 +4,8 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from ...settings import settings
+from harvester_api.settings import settings
+
 from .models import Audit, Job, JobStatus, Spend
 
 SCHEMA = (Path(__file__).parent / "schema.sql").read_text()
@@ -72,10 +73,7 @@ def add_job(job: Job) -> None:
 
 
 def pending_jobs() -> list[Job]:
-    return _jobs(
-        "SELECT * FROM jobs WHERE status IN ('running', 'queued')"
-        " ORDER BY status = 'running' DESC, rowid"
-    )
+    return _jobs("SELECT * FROM jobs WHERE status IN ('running', 'queued') ORDER BY status = 'running' DESC, rowid")
 
 
 def history(limit: int | None) -> list[Job]:
@@ -95,8 +93,7 @@ def last_fixes(paths: list[str]) -> dict[str, Job]:
         return {}
     marks = ", ".join("?" * len(paths))
     latest = _jobs(
-        f"SELECT *, MAX(finished_at) FROM jobs WHERE kind = 'fix' AND {FINISHED}"
-        f" AND path IN ({marks}) GROUP BY path",
+        f"SELECT *, MAX(finished_at) FROM jobs WHERE kind = 'fix' AND {FINISHED} AND path IN ({marks}) GROUP BY path",
         tuple(paths),
     )
     return {job.path: job for job in latest}
@@ -105,8 +102,7 @@ def last_fixes(paths: list[str]) -> dict[str, Job]:
 def attempts(path: str, problems: str) -> list[JobStatus]:
     with _open() as db:
         rows = db.execute(
-            f"SELECT status FROM jobs WHERE kind = 'fix' AND {FINISHED}"
-            " AND path = ? AND problems = ?",
+            f"SELECT status FROM jobs WHERE kind = 'fix' AND {FINISHED} AND path = ? AND problems = ?",
             (path, problems),
         )
         return [row["status"] for row in rows]

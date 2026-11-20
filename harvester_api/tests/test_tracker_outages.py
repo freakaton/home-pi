@@ -27,7 +27,7 @@ def blocked(indexer_id: int, minutes: float) -> IndexerStatus:
 
 
 class FakeProwlarr:
-    def __init__(self, statuses: list[IndexerStatus], broken: bool = False) -> None:
+    def __init__(self, statuses: list[IndexerStatus], *, broken: bool = False) -> None:
         self.statuses = statuses
         self.broken = broken
 
@@ -86,7 +86,7 @@ async def test_a_tracker_links_to_the_mirror_prowlarr_is_configured_with() -> No
         {"id": 2, "name": "Delta", "enable": True, "indexerUrls": ["https://delta.example/"]},
         {"id": 3, "name": "Homemade", "enable": True},
     ]
-    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=rows))
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json=rows))
     async with httpx.AsyncClient(transport=transport) as http:
         indexers = await ProwlarrClient(http).list_indexers()
     assert [i.url for i in indexers] == [
@@ -96,9 +96,8 @@ async def test_a_tracker_links_to_the_mirror_prowlarr_is_configured_with() -> No
     ]
 
 
-def test_notice_names_the_skipped_tracker_and_when_it_is_retried(
-    client: TestClient, with_prowlarr: None
-) -> None:
+@pytest.mark.usefixtures("with_prowlarr")
+def test_notice_names_the_skipped_tracker_and_when_it_is_retried(client: TestClient) -> None:
     use_prowlarr(client, FakeProwlarr([blocked(4, 25), blocked(1, 180)]))
     notice = client.get("/media/trackers").text.split("<details")[0]
     assert "Bravo Tracker" in notice
@@ -106,9 +105,8 @@ def test_notice_names_the_skipped_tracker_and_when_it_is_retried(
     assert "retry in 3 h" in notice
 
 
-def test_list_shows_every_tracker_with_its_site_and_status(
-    client: TestClient, with_prowlarr: None
-) -> None:
+@pytest.mark.usefixtures("with_prowlarr")
+def test_list_shows_every_tracker_with_its_site_and_status(client: TestClient) -> None:
     use_prowlarr(client, FakeProwlarr([blocked(4, 25)]))
     listing = client.get("/media/trackers").text.split("<details")[1]
     since = FAILING_SINCE.astimezone().strftime("%Y-%m-%d %H:%M")
@@ -119,7 +117,8 @@ def test_list_shows_every_tracker_with_its_site_and_status(
     assert "Charlie Bay" not in listing
 
 
-def test_no_notice_while_every_tracker_is_healthy(client: TestClient, with_prowlarr: None) -> None:
+@pytest.mark.usefixtures("with_prowlarr")
+def test_no_notice_while_every_tracker_is_healthy(client: TestClient) -> None:
     use_prowlarr(client, FakeProwlarr([]))
     html = client.get("/media/trackers").text
     assert "Trackers · 2 of 2 connected" in html
@@ -127,9 +126,8 @@ def test_no_notice_while_every_tracker_is_healthy(client: TestClient, with_prowl
     assert "unavailable" not in html
 
 
-def test_notice_says_so_when_prowlarr_does_not_answer(
-    client: TestClient, with_prowlarr: None
-) -> None:
+@pytest.mark.usefixtures("with_prowlarr")
+def test_notice_says_so_when_prowlarr_does_not_answer(client: TestClient) -> None:
     use_prowlarr(client, FakeProwlarr([], broken=True))
     html = client.get("/media/trackers").text
     assert "search is down" in html

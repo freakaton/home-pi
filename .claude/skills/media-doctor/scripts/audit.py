@@ -11,6 +11,7 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
+from http import HTTPStatus
 from pathlib import Path
 
 LIBRARY_ROOT = Path("/mnt/external_ssd")
@@ -20,6 +21,7 @@ JELLYFIN_MEDIA_ROOT = Path("/media")
 JELLYFIN_URL = "http://127.0.0.1:8096/jellyfin"
 TRANSMISSION_RPC = "http://127.0.0.1:9091/transmission/rpc"
 SESSION_HEADER = "X-Transmission-Session-Id"
+LOOSE_NAMES_SHOWN = 3
 ENV_FILE = Path("/opt/media-harvester/.env")
 
 MODERN_CONTAINERS = {".mkv", ".mp4", ".m4v", ".webm"}
@@ -124,9 +126,7 @@ def top_level_item(path: Path) -> Path:
 
 
 def library_items(targets: list[Path]) -> list[Path]:
-    roots = [target for target in targets if target in (MOVIES, SHOWS)] or (
-        [] if targets else [MOVIES, SHOWS]
-    )
+    roots = [target for target in targets if target in (MOVIES, SHOWS)] or ([] if targets else [MOVIES, SHOWS])
     listed = [entry for root in roots for entry in root.iterdir() if not is_hidden(entry)]
     named = [top_level_item(target) for target in targets if target not in (MOVIES, SHOWS)]
     return sorted(set(listed + named))
@@ -141,12 +141,14 @@ def item_files(path: Path) -> list[Path]:
 def probe(video: Path) -> list[Stream]:
     command = [
         "ffprobe", "-v", "error", "-of", "json", "-show_entries",
-        "stream=codec_type,codec_name,pix_fmt:stream_tags=language,title"
-        ":stream_disposition=default,attached_pic",
+        (
+            "stream=codec_type,codec_name,pix_fmt:stream_tags=language,title"
+            ":stream_disposition=default,attached_pic"
+        ),
         str(video),
     ]  # fmt: skip
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=120)
+        result = subprocess.run(command, capture_output=True, text=True, timeout=120, check=False)  # noqa: S603
         raw_streams = json.loads(result.stdout or "{}").get("streams", [])
     except (subprocess.TimeoutExpired, json.JSONDecodeError):
         return []
@@ -202,7 +204,7 @@ def audio_findings(video: Path, streams: list[Stream]) -> list[Finding]:
     return findings
 
 
-def language_findings(video: Path, streams: list[Stream], has_sidecars: bool) -> list[Finding]:
+def language_findings(video: Path, streams: list[Stream], *, has_sidecars: bool) -> list[Finding]:
     spoken = [stream for stream in streams if stream.kind in ("audio", "subtitle")]
     subtitles = [stream for stream in streams if stream.kind == "subtitle"]
     findings: list[Finding] = []
@@ -216,7 +218,7 @@ def language_findings(video: Path, streams: list[Stream], has_sidecars: bool) ->
     return [*findings, Finding("no-russian", "info", detail, str(video))]
 
 
-def structure_findings(path: Path, files: list[Path]) -> list[Finding]:
+def structure_findings(files: list[Path]) -> list[Finding]:
     findings: list[Finding] = []
     folders = {parent.name.upper(): parent for file in files for parent in file.parents}
     if "VIDEO_TS" in folders:
@@ -225,8 +227,11 @@ def structure_findings(path: Path, files: list[Path]) -> list[Finding]:
     if "BDMV" in folders:
         detail = "Blu-ray folder structure (BDMV)"
         findings.append(Finding("bluray-structure", "fix", detail, str(folders["BDMV"])))
-    for image in (file for file in files if file.suffix.lower() in DISC_IMAGE_EXTS):
-        findings.append(Finding("disc-image", "fix", "disc image, not a video file", str(image)))
+    findings.extend(
+        Finding("disc-image", "fix", "disc image, not a video file", str(file))
+        for file in files
+        if file.suffix.lower() in DISC_IMAGE_EXTS
+    )
     return findings
 
 
@@ -236,7 +241,8 @@ def sidecar_findings(files: list[Path]) -> list[Finding]:
     for code, extensions, noun in groups:
         loose = [file for file in files if file.suffix.lower() in extensions and not is_junk(file)]
         if loose:
-            names = ", ".join(file.name for file in loose[:3]) + (" …" if len(loose) > 3 else "")
+            shown = loose[:LOOSE_NAMES_SHOWN]
+            names = ", ".join(file.name for file in shown) + (" …" if len(loose) > len(shown) else "")
             detail = f"{len(loose)} loose {noun} file(s) not muxed in: {names}"
             findings.append(Finding(code, "fix", detail, str(loose[0].parent)))
     return findings
@@ -355,12 +361,12 @@ def audit_item(path: Path, context: Context) -> Item:
         return item
     videos = [file for file in files if is_video(file) and not is_junk(file)]
     item.videos = len(videos)
-    findings = structure_findings(path, files) + sidecar_findings(files) + junk_findings(files)
+    findings = structure_findings(files) + sidecar_findings(files) + junk_findings(files)
     has_sidecars = any(finding.code.startswith("sidecar") for finding in findings)
     with ThreadPoolExecutor(max_workers=4) as pool:
         for video, streams in zip(videos, pool.map(probe, videos), strict=True):
             findings += video_findings(video, streams) + audio_findings(video, streams)
-            findings += language_findings(video, streams, has_sidecars)
+            findings += language_findings(video, streams, has_sidecars=has_sidecars)
     if not videos and not findings:
         findings.append(Finding("no-video", "review", "no video file found", str(path)))
     findings += naming_findings(path, kind, videos)
@@ -390,11 +396,11 @@ def fetch_jellyfin() -> list[JellyfinEntry]:
             "fields": "Path,ProviderIds,ChildCount,ProductionYear",
         }
     )
-    request = urllib.request.Request(
+    request = urllib.request.Request(  # noqa: S310
         f"{JELLYFIN_URL}/Items?{query}",
         headers={"Authorization": f'MediaBrowser Token="{jellyfin_api_key()}"'},
     )
-    with urllib.request.urlopen(request, timeout=60) as response:
+    with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310
         raw_items = json.load(response).get("Items", [])
     return [
         JellyfinEntry(
@@ -419,14 +425,12 @@ def fetch_torrents() -> list[Torrent]:
     ).encode()
     session_id = ""
     for _ in range(2):
-        request = urllib.request.Request(
-            TRANSMISSION_RPC, data=payload, headers={SESSION_HEADER: session_id}
-        )
+        request = urllib.request.Request(TRANSMISSION_RPC, data=payload, headers={SESSION_HEADER: session_id})
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:
+            with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
                 raw_torrents = json.load(response)["arguments"]["torrents"]
         except urllib.error.HTTPError as error:
-            if error.code != 409:
+            if error.code != HTTPStatus.CONFLICT:
                 raise
             session_id = error.headers.get(SESSION_HEADER, "")
             continue
@@ -460,7 +464,7 @@ def example(finding_path: str, item_path: str) -> str:
     return f"\n           e.g. {finding_path.removeprefix(item_path + '/')}"
 
 
-def render(items: list[Item], notes: list[str], show_clean: bool) -> str:
+def render(items: list[Item], notes: list[str], *, show_clean: bool) -> str:
     lines = [f"note: {note}" for note in notes]
     for item in items:
         if not item.findings and not show_clean:
@@ -470,7 +474,7 @@ def render(items: list[Item], notes: list[str], show_clean: bool) -> str:
         facts += [f"jellyfin: {item.jellyfin}"] if item.jellyfin else []
         lines.append(f"\n{item.path}\n  [{' · '.join(facts)}]")
         for finding in item.findings:
-            times = f" ×{finding.count}" if finding.count > 1 else ""
+            times = f" ×{finding.count}" if finding.count > 1 else ""  # noqa: RUF001
             where = example(finding.path, item.path)
             lines.append(f"  {finding.severity:<6} {finding.code}{times}: {finding.detail}{where}")
     flagged = sum(1 for item in items if item.findings)
@@ -495,7 +499,7 @@ def main() -> None:
             )
         )
     else:
-        print(render(items, context.notes, args.all))
+        print(render(items, context.notes, show_clean=args.all))
 
 
 if __name__ == "__main__":

@@ -13,9 +13,7 @@ Outcome = Literal["fixed", "partly_fixed", "unchanged"]
 SEVERITIES: tuple[Severity, ...] = ("fix", "review", "info")
 ACTIONABLE: tuple[Severity, ...] = ("fix", "review")
 UNTOUCHABLE_CODES = frozenset({"incomplete", "missing"})
-LOSSLESS_REVIEW_CODES = frozenset(
-    {"default-audio", "untagged-audio", "untagged-subs", "extras-folder"}
-)
+LOSSLESS_REVIEW_CODES = frozenset({"default-audio", "untagged-audio", "untagged-subs", "extras-folder"})
 
 
 class Finding(BaseModel):
@@ -119,12 +117,7 @@ class Job(BaseModel):
 
     @property
     def tokens(self) -> int:
-        return (
-            self.input_tokens
-            + self.output_tokens
-            + self.cache_read_tokens
-            + self.cache_write_tokens
-        )
+        return self.input_tokens + self.output_tokens + self.cache_read_tokens + self.cache_write_tokens
 
     @property
     def duration(self) -> timedelta | None:
@@ -161,7 +154,4 @@ class Health(BaseModel):
 
     @property
     def counts(self) -> dict[Severity, int]:
-        return {
-            severity: sum(1 for item in self.items if item.severity == severity)
-            for severity in ACTIONABLE
-        }
+        return {severity: sum(1 for item in self.items if item.severity == severity) for severity in ACTIONABLE}

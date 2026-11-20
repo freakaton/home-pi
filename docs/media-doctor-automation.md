@@ -15,7 +15,7 @@ Fixes run headless Claude Code on the **Claude subscription**, never the API key
 
 ## The shape
 
-```
+```text
 torrent finishes ─► scripts/torrent-done.sh ─┐
 "Fix this" on /library/health ───────────────┼─► harvester-api adds a row to the jobs table
 media-doctor-audit.timer (nightly check) ────┤   in data/media-doctor/doctor.db and touches
@@ -44,7 +44,7 @@ through `/mnt/external_ssd/.media-harvester/data` (`/data` in the container). Al
 | `jobs` | every check and fix: status, timestamps, exit code, error, the owner's note, the report, and for fixes the tokens used and their price |
 | `audits` | every library check as the JSON `audit.py` printed; the page shows the newest |
 
-```
+```shell
 sqlite3 /mnt/external_ssd/.media-harvester/data/media-doctor/doctor.db \
   "SELECT finished_at, status, path, cost_usd FROM jobs WHERE kind = 'fix' ORDER BY finished_at DESC LIMIT 20"
 ```
@@ -99,7 +99,7 @@ is marked failed on the next start. Asking for the same item twice while it wait
 
 ## Setting it up
 
-```
+```shell
 ssh <your-host>
 sudo /opt/media-harvester/deploy/install-media-doctor.sh
 ```
@@ -110,13 +110,13 @@ worker's home, and enables `media-doctor.path` and `media-doctor-audit.timer`.
 
 The one manual step is the subscription token. On any machine with a browser:
 
-```
+```shell
 claude setup-token
 ```
 
 Then on the Pi put it into the env file (`sudo nano /etc/media-doctor/env`):
 
-```
+```dotenv
 CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-…
 ```
 
@@ -132,7 +132,7 @@ asking. So the worker never sees the stack's `.env`: it has its own env file, th
 subscription token and does not load skills. Auto-update is off for the worker
 (`DISABLE_AUTOUPDATER=1`) so its behaviour changes only when someone updates it on purpose:
 
-```
+```shell
 sudo -u mediadoctor -H /var/lib/media-doctor/.local/bin/claude update
 ```
 

@@ -6,7 +6,8 @@ text encoding · flags and tags without remuxing · films that arrived in parts 
 ## Inspect
 
 ```bash
-mkvmerge -J "$FILE" | jq -r '.tracks[] | [.id, .type, .codec, .properties.language, .properties.track_name, .properties.default_track] | @tsv'
+mkvmerge -J "$FILE" |
+  jq -r '.tracks[] | [.id, .type, .codec, .properties.language, .properties.track_name, .properties.default_track] | @tsv'
 ```
 
 mkvmerge reads AVI, MP4 and most other containers too, so this works before a remux. For anything
@@ -62,7 +63,7 @@ must match the source.
 Anime releases in particular ship every episode's dub and subtitles as separate files that share
 the episode's exact base name, grouped by who made them:
 
-```
+```text
 Show 01 [BDRip].mkv
 RUS Sound/StudioA/Show 01 [BDRip].mka
 RUS Sound/StudioB/Show 01 [BDRip].mka

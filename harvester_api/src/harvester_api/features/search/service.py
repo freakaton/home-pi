@@ -5,8 +5,8 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from ...domain.torrents import Indexer, SearchResult
-from ...integrations.prowlarr import ProwlarrClient
+from harvester_api.domain.torrents import Indexer, SearchResult
+from harvester_api.integrations.prowlarr import ProwlarrClient
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +36,7 @@ async def search_all_indexers(prowlarr: ProwlarrClient, query: str) -> AsyncIter
         try:
             for hit in await prowlarr.search(indexer_id, query):
                 await queue.put(hit)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - one broken indexer must not fail the whole search
             logger.warning("indexer %s unavailable: %s", indexer, exc)
         finally:
             await queue.put(IndexerFinished(indexer=indexer))
@@ -56,9 +56,7 @@ async def search_all_indexers(prowlarr: ProwlarrClient, query: str) -> AsyncIter
 
 
 async def tracker_health(prowlarr: ProwlarrClient) -> list[Tracker]:
-    indexers, statuses = await asyncio.gather(
-        prowlarr.list_indexers(), prowlarr.list_indexer_statuses()
-    )
+    indexers, statuses = await asyncio.gather(prowlarr.list_indexers(), prowlarr.list_indexer_statuses())
     now = datetime.now(UTC)
     outages = {
         status.indexer_id: TrackerOutage(

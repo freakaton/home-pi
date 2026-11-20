@@ -76,7 +76,7 @@ written directly. The route is always VOB → MKV → `mkvextract`.
 All multi-byte values are big-endian; parse `VTS_nn_0.IFO` with a few lines of Python.
 
 | Offset | Meaning |
-|---|---|
+| --- | --- |
 | `0x203` | number of audio streams |
 | `0x204` | audio attributes, 8 bytes each; language as two ASCII letters at `+2` |
 | `0x254` | number of subtitle streams (u16) |
@@ -86,7 +86,7 @@ All multi-byte values are big-endian; parse `VTS_nn_0.IFO` with a few lines of P
 Inside a program chain (PGC):
 
 | Offset | Meaning |
-|---|---|
+| --- | --- |
 | `+0x02` | number of programs |
 | `+0x03` | number of cells |
 | `+0x04` | playback time, BCD `hh mm ss ff` |
