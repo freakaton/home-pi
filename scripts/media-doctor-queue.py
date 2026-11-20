@@ -3,11 +3,12 @@ import argparse
 import json
 import sqlite3
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import astuple, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any, Self, cast
 
 REPO = Path(__file__).resolve().parent.parent
 SCHEMA = REPO / "harvester_api/src/harvester_api/features/library/schema.sql"
@@ -34,12 +35,33 @@ class Run:
     cost_usd: float | None = None
 
 
+@dataclass
+class ModelUsage:
+    name: str
+    cost_usd: float
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+
+    @classmethod
+    def from_json(cls, name: str, used: dict[str, Any]) -> Self:
+        return cls(
+            name=name,
+            cost_usd=float(used.get("costUSD", 0)),
+            input_tokens=int(used.get("inputTokens", 0)),
+            output_tokens=int(used.get("outputTokens", 0)),
+            cache_read_tokens=int(used.get("cacheReadInputTokens", 0)),
+            cache_write_tokens=int(used.get("cacheCreationInputTokens", 0)),
+        )
+
+
 def now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @contextmanager
-def open_db(root: Path) -> Iterator[sqlite3.Connection]:
+def open_db(root: Path) -> Generator[sqlite3.Connection]:
     db = sqlite3.connect(root / "doctor.db", timeout=BUSY_SECONDS, isolation_level=None)
     try:
         db.row_factory = sqlite3.Row
@@ -72,18 +94,20 @@ def read_run(output: Path | None) -> Run:
         return Run(report=text)
     if not isinstance(raw, dict):
         return Run(report=text)
-    models: dict[str, dict[str, float]] = raw.get("modelUsage") or {}
-    result = raw.get("result")
-    structured = raw.get("structured_output")
+    claude = cast("dict[str, Any]", raw)
+    models: dict[str, dict[str, Any]] = claude.get("modelUsage") or {}
+    usage = [ModelUsage.from_json(name, used) for name, used in models.items()]
+    result = claude.get("result")
+    structured = claude.get("structured_output")
     return Run(
         report=result.strip() if isinstance(result, str) else text,
         report_json=json.dumps(structured, ensure_ascii=False) if structured else "",
-        model=max(models, key=lambda name: models[name].get("costUSD", 0), default=""),
-        input_tokens=sum(int(used.get("inputTokens", 0)) for used in models.values()),
-        output_tokens=sum(int(used.get("outputTokens", 0)) for used in models.values()),
-        cache_read_tokens=sum(int(used.get("cacheReadInputTokens", 0)) for used in models.values()),
-        cache_write_tokens=sum(int(used.get("cacheCreationInputTokens", 0)) for used in models.values()),
-        cost_usd=raw.get("total_cost_usd"),
+        model=max(usage, key=lambda used: used.cost_usd).name if usage else "",
+        input_tokens=sum(used.input_tokens for used in usage),
+        output_tokens=sum(used.output_tokens for used in usage),
+        cache_read_tokens=sum(used.cache_read_tokens for used in usage),
+        cache_write_tokens=sum(used.cache_write_tokens for used in usage),
+        cost_usd=claude.get("total_cost_usd"),
     )
 
 
