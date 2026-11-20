@@ -32,16 +32,23 @@ The layout and code conventions are in [AGENTS.md](AGENTS.md). Read it before yo
 
 ## Checks
 
-CI runs these on every pull request. Run them locally first, from `harvester_api/`:
+CI runs four stages on every pull request: linters, pyright, tests, and coverage (at least 95%).
+Run the same checks locally before you push. From the repo root:
 
 ```shell
-uv run ruff check . && uv run ruff format --check .
+uvx pre-commit run --all-files
+```
+
+This runs ruff (lint and format), checks that `uv.lock` matches `pyproject.toml`, and checks YAML,
+GitHub workflows, whitespace and accidentally committed keys. Most problems are fixed in place; run
+it again to confirm. `uvx pre-commit install` makes it run on every commit.
+
+Then from `harvester_api/`:
+
+```shell
 uv run pyright
 uv run coverage run -m pytest && uv run coverage report
 ```
-
-`uv run ruff format .` and `uv run ruff check --fix .` fix most lint and format problems for you.
-Coverage must stay at 95% or above.
 
 If you changed `docker-compose.yml` or a `Dockerfile`, also run from the repo root:
 
