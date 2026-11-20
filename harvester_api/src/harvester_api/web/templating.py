@@ -47,7 +47,7 @@ def approx_usd(value: float) -> str:
     return f"< ${CENT}" if 0 < value < CENT else f"${value:.2f}"
 
 
-templates.env.globals["static_url"] = static_url
+templates.env.globals["static_url"] = static_url  # pyright: ignore[reportArgumentType]
 templates.env.filters["local_time"] = local_time
 templates.env.filters["short_duration"] = short_duration
 templates.env.filters["compact_number"] = compact_number

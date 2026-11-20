@@ -34,7 +34,7 @@ class AuditItem(BaseModel):
     videos: int = 0
     torrent: str = ""
     jellyfin: str = ""
-    findings: list[Finding] = Field(default_factory=list)
+    findings: list[Finding] = Field(default_factory=list[Finding])
 
     @property
     def name(self) -> str:
@@ -67,7 +67,7 @@ class AuditItem(BaseModel):
 class Audit(BaseModel):
     checked_at: datetime | None = None
     notes: list[str] = Field(default_factory=list)
-    items: list[AuditItem] = Field(default_factory=list)
+    items: list[AuditItem] = Field(default_factory=list[AuditItem])
 
 
 class Report(BaseModel):
@@ -136,10 +136,10 @@ class Spend(BaseModel):
 class Health(BaseModel):
     checked_at: datetime | None = None
     notes: list[str] = Field(default_factory=list)
-    items: list[AuditItem] = Field(default_factory=list)
+    items: list[AuditItem] = Field(default_factory=list[AuditItem])
     clean: int = 0
-    pending: list[Job] = Field(default_factory=list)
-    history: list[Job] = Field(default_factory=list)
+    pending: list[Job] = Field(default_factory=list[Job])
+    history: list[Job] = Field(default_factory=list[Job])
     earlier: int = 0
     last_fixes: dict[str, Job] = Field(default_factory=dict)
     spend: Spend

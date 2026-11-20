@@ -284,7 +284,7 @@ def test_the_same_problems_are_not_fixed_automatically_twice(client: TestClient,
 
 
 def test_a_failed_automatic_fix_gets_one_more_try(client: TestClient, audited: Path) -> None:
-    for expected in ({LOOSE_AUDIO, WRONG_DEFAULT}, {LOOSE_AUDIO, WRONG_DEFAULT}, set()):
+    for expected in ({LOOSE_AUDIO, WRONG_DEFAULT}, {LOOSE_AUDIO, WRONG_DEFAULT}, set[str]()):
         queued = client.post("/library/autofix").json()
         assert {job["path"] for job in queued} == expected
         for _ in queued:
