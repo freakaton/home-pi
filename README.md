@@ -31,7 +31,7 @@ Claude account. See `docs/media-doctor-automation.md`.
 
 ## Running it
 
-Every setting lives in `.env`, grouped by module; `.env.example` lists them all with their defaults.
+Every setting lives in `.env`, grouped by service; `.env.example` lists them all with their defaults.
 Out of the box the library is `./media/{Movies,TV_Shows}` and service state is `./data`; set
 `MEDIA_ROOT` and `DATA_ROOT` to put them elsewhere, such as an external drive.
 

@@ -8,8 +8,8 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
 ### Changed
 
 - Containers now use the host's DNS; forcing public resolvers is opt-in via `docker-compose.override.yml` (see README).
-- Every setting now lives in `.env`, grouped by module (Core, Jellyfin, Media doctor, FlareSolverr);
-  see `.env.example`. A fresh clone keeps the library in `./media` and service state in `./data`.
+- Every setting now lives in `.env`, grouped by the service that uses it; see `.env.example`. A
+  fresh clone keeps the library in `./media` and service state in `./data`.
 - Transmission and Jellyfin see the library at `/media`, whatever `MEDIA_ROOT` is on the host.
 - The media doctor reads its settings (`MEDIA_DOCTOR_MODEL`, `MEDIA_DOCTOR_FIX_TIMEOUT`, …) from
   `.env`; `/etc/media-doctor/env` only needs `CLAUDE_CODE_OAUTH_TOKEN`.
