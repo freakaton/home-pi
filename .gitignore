@@ -10,3 +10,4 @@ data/
 .venv/
 .coverage
 .ruff_cache/
+tasks/
