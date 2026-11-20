@@ -47,4 +47,4 @@ in `/mnt/external_ssd/.media-harvester`, and uid/gid 1000. Configurable paths ar
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup,
-checks and how PRs are merged, and [SECURITY.md](SECURITY.md) to report a vulnerability privately.
+checks and how PRs are merged, and [SECURITY.md](.github/SECURITY.md) to report a vulnerability privately.

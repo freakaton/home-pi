@@ -3,6 +3,7 @@ import sqlite3
 import subprocess
 import sys
 from contextlib import closing
+from datetime import UTC, datetime
 from http import HTTPStatus
 from pathlib import Path
 
@@ -483,3 +484,8 @@ def test_history_shows_the_latest_jobs_and_offers_the_rest(client: TestClient, a
     everything = client.get("/library/health/panel?history=all").text
     assert everything.count('<tbody class="job" id="job-') == doctor.RECENT_JOBS + 2
     assert "earlier" not in everything
+
+
+def test_a_job_still_running_has_no_duration_yet() -> None:
+    job = Job(id="j1", kind="fix", source="button", created_at=datetime.now(UTC), started_at=datetime.now(UTC))
+    assert job.duration is None

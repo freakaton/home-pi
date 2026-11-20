@@ -8,7 +8,7 @@ Open an issue with the **Bug report** or **Feature request** form. Search the ex
 first; a thumbs-up on one that already exists helps more than a duplicate.
 
 Security problems are the exception: report them privately, as described in
-[SECURITY.md](SECURITY.md).
+[SECURITY.md](.github/SECURITY.md).
 
 Never name or link specific trackers or indexers in issues, pull requests, code, tests, docs or
 screenshots. Say "an indexer" or "a private tracker" instead.
@@ -32,15 +32,15 @@ The layout and code conventions are in [AGENTS.md](AGENTS.md). Read it before yo
 
 ## Checks
 
-CI runs four stages on every pull request: linters, pyright, tests, and coverage (at least 95%).
-A pull request can merge only when the `CI passed` check, which sums them up, is green.
+CI runs four stages on every pull request: linters, pyright, tests, and coverage (100%).
+A pull request can merge only when every stage and the `CI passed` check, which sums them up, are green.
 Run the same checks locally before you push. From the repo root:
 
 ```shell
 uvx pre-commit run --all-files
 ```
 
-This runs ruff (lint and format) on all Python, shellcheck on shell scripts, markdownlint on docs,
+This runs ruff (lint and format) on all Python, shellcheck on shell scripts,
 checks that `uv.lock` matches `pyproject.toml`, and checks YAML, GitHub workflows, whitespace and
 accidentally committed keys. Most problems are fixed in place; run
 it again to confirm. `uvx pre-commit install` makes it run on every commit.
@@ -83,4 +83,4 @@ Issues stay open after their PR merges and are closed when the change ships in a
 
 ## Code of conduct
 
-Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+Everyone taking part is expected to follow the [Code of Conduct](.github/CODE_OF_CONDUCT.md).
