@@ -8,7 +8,7 @@ Open an issue with the **Bug report** or **Feature request** form. Search the ex
 first; a thumbs-up on one that already exists helps more than a duplicate.
 
 Security problems are the exception: report them privately, as described in
-[SECURITY.md](SECURITY.md).
+[SECURITY.md](.github/SECURITY.md).
 
 Never name or link specific trackers or indexers in issues, pull requests, code, tests, docs or
 screenshots. Say "an indexer" or "a private tracker" instead.
@@ -83,4 +83,4 @@ Issues stay open after their PR merges and are closed when the change ships in a
 
 ## Code of conduct
 
-Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+Everyone taking part is expected to follow the [Code of Conduct](.github/CODE_OF_CONDUCT.md).
