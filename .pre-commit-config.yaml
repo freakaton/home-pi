@@ -4,20 +4,16 @@ repos:
     rev: 321478e58f4938179c6b86e4ddfa923d1547a49b  # frozen: v0.16.6
     hooks:
       - id: ruff-check
-        files: ^harvester_api/
         args:
           - "--fix"
           - "--exit-non-zero-on-fix"
           - "--show-fixes"
       - id: ruff-format
-        files: ^harvester_api/
 
   - repo: https://github.com/astral-sh/uv-pre-commit
     rev: 84ed656d5ada0b07830b74fb0fe18b3bc1029441  # frozen: 0.11.26
     hooks:
       - id: uv-lock
-        files: ^harvester_api/(uv\.lock|pyproject\.toml)$
-        args: ["--project", "harvester_api"]
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
@@ -38,3 +34,13 @@ repos:
     hooks:
       - id: actionlint-docker
         args: ["-color"]
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: 745eface02aef23e168a8afb6b5737818efbea95  # frozen: v0.11.0.1
+    hooks:
+      - id: shellcheck
+
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: d4df4cec471ce155946474590d7b95920f623ccb  # frozen: v0.24.2
+    hooks:
+      - id: markdownlint-cli2

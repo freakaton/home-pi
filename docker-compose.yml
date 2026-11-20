@@ -85,7 +85,8 @@ services:
   harvester-api:
     <<: *egress-dns
     build:
-      context: ./harvester_api
+      context: .
+      dockerfile: harvester_api/Dockerfile
     container_name: harvester-api
     restart: unless-stopped
     user: "1000:1000"

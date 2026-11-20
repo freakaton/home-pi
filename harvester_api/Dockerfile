@@ -9,7 +9,7 @@ ENV UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never
 
 COPY pyproject.toml ./
-COPY src ./src
+COPY harvester_api/src ./harvester_api/src
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --no-dev

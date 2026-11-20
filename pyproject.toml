@@ -1,8 +1,40 @@
+[project]
+name = "home-pi"
+version = "0.1.0"
+description = "Search, grab and sort torrents into a home media library"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "httpx>=0.27",
+    "jinja2>=3.1",
+    "pydantic-settings>=2.5",
+    "python-multipart>=0.0.9",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["harvester_api/src/harvester_api"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.15.20",
+    "httpx>=0.28.1",
+    "pyright>=1.1.414",
+    "coverage>=7.17.3",
+]
+
+[tool.ruff]
 target-version = "py312"
 line-length = 120
-src = ["src"]
+src = ["harvester_api/src"]
 
-[lint]
+[tool.ruff.lint]
 select = [
     # The following rules are the best candidates for enabling short-term:
     "B",   # flake8-bugbear
@@ -139,7 +171,7 @@ ignore = [
     "W293",   # Blank line contains whitespace (due to the fact we need to rerun update-cassettes without real change done),
     "RUF001", # Checks for ambiguous Unicode characters in strings.
 ]
-[lint.per-file-ignores]
+[tool.ruff.lint.per-file-ignores]
 "**/tests/*" = [
     "S",      # ignore bandit security issues in tests
     "B018",   # ignore useless expressions in tests
@@ -152,11 +184,36 @@ ignore = [
     "B008",   # Do not perform function call in argument defaults
     "N",      # Ignore pep8 naming in tests
 ]
-"tests/conftest.py" = [
+"harvester_api/tests/conftest.py" = [
     "E402",   # env vars must be set before the app is imported
 ]
+"{scripts,.claude/skills/*/scripts}/**" = [
+    "S",      # ignore bandit security issues in host scripts
+    "INP001", # scripts are not part of a package
+]
 
-[format]
+[tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
 docstring-code-format = true
+
+[tool.pytest.ini_options]
+pythonpath = ["harvester_api/src"]
+testpaths = ["harvester_api/tests"]
+asyncio_mode = "auto"
+
+[tool.pyright]
+pythonVersion = "3.12"
+include = ["harvester_api", "scripts", ".claude/skills"]
+exclude = ["**/.venv", "**/__pycache__"]
+reportIncompatibleVariableOverride = "warning"
+reportIncompatibleMethodOverride = "warning"
+
+[tool.coverage.run]
+relative_files = true
+source = ["harvester_api/src/harvester_api"]
+
+[tool.coverage.report]
+fail_under = 95
+skip_covered = true
+show_missing = true

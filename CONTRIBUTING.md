@@ -24,7 +24,7 @@ You need [uv](https://docs.astral.sh/uv/) and Docker with the Compose plugin.
 
 ```shell
 git clone https://github.com/freakaton/home-pi.git
-cd home-pi/harvester_api
+cd home-pi
 uv sync
 ```
 
@@ -39,18 +39,19 @@ Run the same checks locally before you push. From the repo root:
 uvx pre-commit run --all-files
 ```
 
-This runs ruff (lint and format), checks that `uv.lock` matches `pyproject.toml`, and checks YAML,
-GitHub workflows, whitespace and accidentally committed keys. Most problems are fixed in place; run
+This runs ruff (lint and format) on all Python, shellcheck on shell scripts, markdownlint on docs,
+checks that `uv.lock` matches `pyproject.toml`, and checks YAML, GitHub workflows, whitespace and
+accidentally committed keys. Most problems are fixed in place; run
 it again to confirm. `uvx pre-commit install` makes it run on every commit.
 
-Then from `harvester_api/`:
+Then:
 
 ```shell
 uv run pyright
 uv run coverage run -m pytest && uv run coverage report
 ```
 
-If you changed `docker-compose.yml` or a `Dockerfile`, also run from the repo root:
+If you changed `docker-compose.yml` or a `Dockerfile`, also run:
 
 ```shell
 docker compose config -q
