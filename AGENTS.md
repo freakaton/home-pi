@@ -14,10 +14,16 @@
 
 ## Checks
 
-Run from `harvester_api/` before opening a PR:
+CI runs them as stages: linters → pyright → tests → coverage (at least 95%). Before opening a PR,
+from the repo root:
 
 ```
-uv run ruff check . && uv run ruff format --check .
+uvx pre-commit run --all-files
+```
+
+then from `harvester_api/`:
+
+```
 uv run pyright
 uv run coverage run -m pytest && uv run coverage report
 ```

@@ -1,3 +1,4 @@
+---
 name: CI
 
 on:
@@ -13,9 +14,50 @@ concurrency:
 permissions:
   contents: read
 
+# Every check step is non-blocking (continue-on-error) until the codebase passes them.
 jobs:
-  python:
-    name: Python checks
+  linters:
+    name: Linters
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+          python-version: "3.12"
+          cache-dependency-glob: harvester_api/uv.lock
+      - name: Check the lockfile is up to date
+        run: uv lock --check --project harvester_api
+        continue-on-error: true
+      - name: Pre-commit hooks
+        run: uvx pre-commit run --all-files --show-diff-on-failure
+        continue-on-error: true
+
+  pyright:
+    name: Pyright
+    needs: linters
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: harvester_api
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+          python-version: "3.12"
+          cache-dependency-glob: harvester_api/uv.lock
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Pyright type check
+        run: uv run pyright
+        continue-on-error: true
+
+  tests:
+    name: Tests
+    needs: pyright
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -30,20 +72,39 @@ jobs:
           cache-dependency-glob: harvester_api/uv.lock
       - name: Install dependencies
         run: uv sync --frozen
-
-      # Every check is non-blocking until the codebase is cleaned up to pass them.
-      - name: Lint
-        run: uv run ruff check . --output-format=github
-        continue-on-error: true
-      - name: Format
-        run: uv run ruff format --check .
-        continue-on-error: true
-      - name: Types
-        run: uv run pyright
-        continue-on-error: true
-      - name: Tests
+      - name: Run tests
         run: uv run coverage run -m pytest
         continue-on-error: true
-      - name: Coverage (at least 95%)
+      - name: Upload coverage data
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: coverage-data
+          path: harvester_api/.coverage
+          include-hidden-files: true
+          if-no-files-found: error
+
+  coverage:
+    name: Coverage (at least 95%)
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: harvester_api
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+          python-version: "3.12"
+          cache-dependency-glob: harvester_api/uv.lock
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Download coverage data
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: coverage-data
+          path: harvester_api
+      - name: Coverage report
         run: uv run coverage report
         continue-on-error: true
