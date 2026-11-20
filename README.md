@@ -31,18 +31,21 @@ Claude account. See `docs/media-doctor-automation.md`.
 
 ## Running it
 
-Today the compose file expects the library at `/mnt/external_ssd/{Movies,TV_Shows}`, service state
-in `/mnt/external_ssd/.media-harvester`, and uid/gid 1000. Configurable paths are next.
+Every setting lives in `.env`, grouped by module; `.env.example` lists them all with their defaults.
+Out of the box the library is `./media/{Movies,TV_Shows}` and service state is `./data`; set
+`MEDIA_ROOT` and `DATA_ROOT` to put them elsewhere, such as an external drive.
 
-1. Install Docker and clone this repo to `/opt/media-harvester`.
-2. `cp .env.example .env` and set `TZ`.
-3. `docker compose up -d --build`, then `./bootstrap.sh` to put Prowlarr under `/prowlarr`.
-4. Open Prowlarr at `http://<host>/prowlarr/`, copy its API key into `.env` as `PROWLARR_API_KEY`,
+1. Install Docker and clone this repo.
+2. `cp .env.example .env`, then set `TZ`, and `PUID`/`PGID` if your user is not 1000.
+3. Create the folders as that user: `mkdir -p media/Movies media/TV_Shows data/data` (or the same
+   under your `MEDIA_ROOT` and `DATA_ROOT`).
+4. `docker compose up -d --build`, then `./bootstrap.sh` to put Prowlarr under `/prowlarr`.
+5. Open Prowlarr at `http://<host>/prowlarr/`, copy its API key into `.env` as `PROWLARR_API_KEY`,
    add your indexers, then `docker compose up -d`.
-5. Optional: create a Jellyfin API key, set `JELLYFIN_API_KEY`, and add the two libraries. To
+6. Optional: create a Jellyfin API key, set `JELLYFIN_API_KEY`, and add the two libraries. To
    rescan Jellyfin and queue the doctor after each download, point Transmission's
    `script-torrent-done-filename` at `/scripts/torrent-done.sh`.
-6. Optional: `sudo deploy/install-media-doctor.sh` for the library doctor.
+7. Optional: `sudo deploy/install-media-doctor.sh` for the library doctor.
 
 ### Forcing public DNS
 

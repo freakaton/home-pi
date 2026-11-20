@@ -3,7 +3,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-PROWLARR_CONFIG="/mnt/external_ssd/.media-harvester/config/prowlarr/config.xml"
+env_value() {
+    { grep "^$1=" .env 2>/dev/null || true; } | tail -n 1 | cut -d= -f2-
+}
+
+DATA_ROOT="$(env_value DATA_ROOT)"
+PROWLARR_CONFIG="${DATA_ROOT:-./data}/config/prowlarr/config.xml"
 DESIRED_URLBASE="/prowlarr"
 
 if [[ ! -f "${PROWLARR_CONFIG}" ]]; then

@@ -17,11 +17,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 FROM python:3.15-slim
 
-RUN groupadd -g 1000 app && useradd -u 1000 -g 1000 -m app
+RUN useradd --system --no-create-home app
 
 WORKDIR /app
 
-COPY --from=builder --chown=app:app /app /app
+COPY --from=builder /app /app
 
 USER app
 

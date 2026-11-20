@@ -1,6 +1,6 @@
 ---
 name: media-doctor
-description: Check and repair movies and series in the Raspberry Pi media library (/mnt/external_ssd/Movies and TV_Shows) so they play properly and Jellyfin/Infuse show them under the right title. Covers DVD rips (VIDEO_TS / ISO) that should be one MKV, subtitles or audio tracks lying next to the video instead of inside it, subtitles that are out of sync with the picture, garbled Cyrillic subtitles, wrong default or untagged audio/subtitle tracks, films and series Jellyfin cannot match or splits into several entries, a series that landed in Movies or a film in TV_Shows, badly numbered episodes, and containers or codecs that will not play. Use this whenever the user mentions a film or show on the Pi that looks wrong, will not play, has missing / late / early subtitles, starts in the wrong language, appears under the wrong name or poster in Infuse or Jellyfin, asks to check a fresh download or audit the library, or points at a messy torrent folder — even if they never say "fix" or name this skill.
+description: Check and repair movies and series in the Raspberry Pi media library (Movies and TV_Shows under MEDIA_ROOT) so they play properly and Jellyfin/Infuse show them under the right title. Covers DVD rips (VIDEO_TS / ISO) that should be one MKV, subtitles or audio tracks lying next to the video instead of inside it, subtitles that are out of sync with the picture, garbled Cyrillic subtitles, wrong default or untagged audio/subtitle tracks, films and series Jellyfin cannot match or splits into several entries, a series that landed in Movies or a film in TV_Shows, badly numbered episodes, and containers or codecs that will not play. Use this whenever the user mentions a film or show on the Pi that looks wrong, will not play, has missing / late / early subtitles, starts in the wrong language, appears under the wrong name or poster in Infuse or Jellyfin, asks to check a fresh download or audit the library, or points at a messy torrent folder — even if they never say "fix" or name this skill.
 ---
 
 # Media doctor
@@ -10,13 +10,15 @@ inside it, tagged, in sync, and named so Jellyfin identifies it. Lossless whenev
 
 Argument: a path, a title, `new` or `all`. A title is matched against the library folder names. `new`
 means the top-level entries that changed in the last few days
-(`find /mnt/external_ssd/Movies /mnt/external_ssd/TV_Shows -mindepth 1 -maxdepth 1 -mtime -3`). With
+(`find "$MEDIA_ROOT/Movies" "$MEDIA_ROOT/TV_Shows" -mindepth 1 -maxdepth 1 -mtime -3`). With
 no argument, ask what to look at rather than auditing everything.
 
 ## The setup
 
 - Host: the machine running the stack (Debian arm64 on a Raspberry Pi 5 by default). The library is
-  `/mnt/external_ssd/Movies` and `/mnt/external_ssd/TV_Shows`, often on a slow spinning USB disk.
+  `$MEDIA_ROOT/Movies` and `$MEDIA_ROOT/TV_Shows`, often on a slow spinning USB disk. `MEDIA_ROOT`
+  is in the stack's `.env`, relative to the repo; an unattended run has it in its environment as an
+  absolute path. The containers (Transmission, Jellyfin) see the same folder as `/media`.
 - Jellyfin is a headless metadata index; Infuse (Apple devices) is the player and shows whatever
   Jellyfin decided. So "wrong title" is a Jellyfin problem and "wrong language" is a
   flag problem inside the file.
@@ -30,7 +32,7 @@ no argument, ask what to look at rather than auditing everything.
 
 ### Running commands
 
-If there is no `/mnt/external_ssd` here, you are on another machine: run everything over
+If the library is not on this machine, you are on another machine: run everything over
 `ssh HOST`, where `HOST` is the machine running the stack. Library names are full of spaces, apostrophes, brackets and
 Cyrillic, and nested ssh quoting mangles them — write a small script locally and pipe it
 (`ssh HOST 'bash -s' < fix.sh`) instead of fighting quotes.
@@ -55,9 +57,12 @@ unattended worker and an interactive run are different users cleaning up after e
 1. **Audit.** Run the bundled read-only checker; it takes about a minute for the whole library.
 
    ```bash
-   ssh HOST 'python3 - "<path>" …' < scripts/audit.py     # from the laptop
-   python3 scripts/audit.py "<path>" …                      # on the Pi
+   ssh HOST 'cd REPO && python3 - "<path>" …' < scripts/audit.py   # from the laptop
+   python3 .claude/skills/media-doctor/scripts/audit.py "<path>" …    # on the Pi, from the repo
    ```
+
+   It takes `MEDIA_ROOT` from the environment or from `.env` in the current folder, so run it from
+   the repo root.
 
    No path means the whole library; `--all` also lists clean items; `--json` for machine use. Each
    item comes back with its Transmission torrent id, what Jellyfin thinks it is, and findings marked
@@ -114,7 +119,7 @@ a finding; renaming it buys nothing and costs a rescan and a Transmission round-
 
 ## Protecting what is there
 
-**Work directory.** Build into `/mnt/external_ssd/.media-doctor/work/<job>/`. It is on the library
+**Work directory.** Build into `$MEDIA_ROOT/.media-doctor/work/<job>/`. It is on the library
 disk, so the final move is an instant rename, and outside the library, so Jellyfin never indexes a
 half-written file.
 
@@ -168,8 +173,8 @@ ahead with the rename and the Jellyfin match. It does not widen anything else. A
 a re-encode or a deletion is still a "needs you".
 
 The worker runs as `mediadoctor`: it can write to the library but has no `sudo`, no `docker` and
-cannot read `/opt/media-harvester/.env`. `JELLYFIN_API_KEY` and `TMDB_API_KEY` are in its
-environment. Anything that needs more than that (mounting a disc image) is a "needs you".
+cannot read the stack's `.env` file. Every value in it, `MEDIA_ROOT` and the API keys included, is in
+its environment. Anything that needs more than that (mounting a disc image) is a "needs you".
 
 - Do only lossless fixes: muxing sidecars, charset and tag
   fixes, default flags, sync corrections that pass the checks in `references/subtitle-sync.md`,

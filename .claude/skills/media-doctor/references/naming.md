@@ -31,7 +31,7 @@ Find the TMDB id with the key the stack already has (in the environment on an un
 the stack's `.env` otherwise):
 
 ```bash
-KEY=${TMDB_API_KEY:-$(grep '^TMDB_API_KEY=' /opt/media-harvester/.env | cut -d= -f2)}
+KEY=${TMDB_API_KEY:-$(grep '^TMDB_API_KEY=' .env | cut -d= -f2)}   # from the repo root
 curl -sG "https://api.themoviedb.org/3/search/movie" --data-urlencode "query=The Truman Show" \
   -d "year=1998" -d "api_key=$KEY" | jq -r '.results[:5][] | [.id, .title, .release_date] | @tsv'
 ```
@@ -49,11 +49,11 @@ Check the audit's torrent id first.
 
 ```bash
 T="transmission-remote 127.0.0.1:9091"
-R=/opt/media-harvester/.claude/skills/media-doctor/scripts/tr-rename.sh
+R=.claude/skills/media-doctor/scripts/tr-rename.sh   # from the repo root
 $T -t ID -f                                            # the torrent's own file paths
 $R ID "Old.Release.Name" "Title (Year)"                # rename the top folder or file
 $R ID "Title (Year)/ep01.mkv" "Show S01E01.mkv"        # a file inside, after the folder rename
-$T -t ID --move "/mnt/external_ssd/TV_Shows/Show Name (Year)"  # move the torrent under another folder
+$T -t ID --move "/media/TV_Shows/Show Name (Year)"  # move the torrent under another folder
 ```
 
 The host's `transmission-remote` is 3.00 and has no rename option, so `tr-rename.sh` calls the RPC
@@ -63,8 +63,8 @@ third is a bare name, not a path. It prints Transmission's verdict and fails on 
 the files inside change with it. After each change confirm with `$T -t ID -f` and `ls` that both
 Transmission and the disk agree, and that `$T -t ID -i` still says 100% — if it drops, run
 `$T -t ID -v` to re-verify. Torrent ids are renumbered when Transmission restarts; take the id from
-a fresh audit or `$T -l`, not from memory. Transmission runs in a container that sees the disk at the same
-`/mnt/external_ssd` path as the host, so paths need no translation.
+a fresh audit or `$T -l`, not from memory. Transmission runs in a container that sees `$MEDIA_ROOT` as `/media`: give `--move`
+a `/media/…` path, and read the host path as `$MEDIA_ROOT` plus what follows `/media`.
 
 **Not seeded** — plain `mv`.
 
@@ -89,8 +89,8 @@ TMDB (`search/movie` and `search/tv`) and by the runtime; ask only if both come 
 Moving is lossless and keeps seeding:
 
 ```bash
-$T -t ID --move /mnt/external_ssd/TV_Shows        # seeded: Transmission moves its own data
-mv "/mnt/external_ssd/Movies/Item" /mnt/external_ssd/TV_Shows/   # not seeded
+$T -t ID --move /media/TV_Shows                    # seeded: Transmission moves its own data
+mv "$MEDIA_ROOT/Movies/Item" "$MEDIA_ROOT/TV_Shows/"  # not seeded
 ```
 
 Both libraries are on the same disk, so this is instant. Then give it the shape its new library
@@ -114,7 +114,7 @@ In order of preference:
 
    ```bash
    JF=http://127.0.0.1:8096/jellyfin
-   JK=${JELLYFIN_API_KEY:-$(grep '^JELLYFIN_API_KEY=' /opt/media-harvester/.env | cut -d= -f2)}
+   JK=${JELLYFIN_API_KEY:-$(grep '^JELLYFIN_API_KEY=' .env | cut -d= -f2)}
    JA="Authorization: MediaBrowser Token=\"$JK\""
    curl -s -H "$JA" "$JF/Items?recursive=true&includeItemTypes=Movie,Series&fields=Path,ProviderIds" \
      | jq -r '.Items[] | [.Id, .Name, .ProviderIds.Tmdb, .Path] | @tsv' | grep -F "Shou.Trumana"
@@ -125,7 +125,7 @@ In order of preference:
 
    Use `RemoteSearch/Apply`, not a plain item update: updating `ProviderIds` alone sets the id but
    tends to leave the old display name and artwork. Jellyfin sees the library under `/media/…`, not
-   `/mnt/external_ssd/…`. The API lives under the `/jellyfin` prefix and only accepts the key in
+   `$MEDIA_ROOT/…`. The API lives under the `/jellyfin` prefix and only accepts the key in
    that `Authorization` header — `X-Emby-Token` and `?api_key=` get a 401 on Jellyfin 12.
 
 `jellyfin-missing` on something that finished downloading minutes ago just means the scan has not

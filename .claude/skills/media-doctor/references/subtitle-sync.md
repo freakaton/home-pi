@@ -39,7 +39,7 @@ Reading the result:
 - Offset near ±60 (the search limit) or a scale that is not one of the standard ratios → do not
   trust it. See "Different cut".
 
-If `ffs` is missing, `sudo /opt/media-harvester/deploy/install-media-doctor.sh` rebuilds the venv.
+If `ffs` is missing, `sudo deploy/install-media-doctor.sh` from the repo rebuilds the venv.
 (needs `gcc` and `python3-dev`, both present).
 
 ### A more exact reference

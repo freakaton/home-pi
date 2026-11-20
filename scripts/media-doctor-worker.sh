@@ -2,9 +2,12 @@
 set -u
 umask 002
 
-REPO="${MEDIA_DOCTOR_REPO:-/opt/media-harvester}"
-ROOT="${MEDIA_DOCTOR_DIR:-/mnt/external_ssd/.media-harvester/data/media-doctor}"
-API="${HARVESTER_URL:-http://127.0.0.1}"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+cd "${REPO}" || exit 1
+MEDIA_ROOT="$(realpath -m "${MEDIA_ROOT:-./media}")"
+export MEDIA_ROOT
+ROOT="$(realpath -m "${DATA_ROOT:-./data}")/data/media-doctor"
+API="http://127.0.0.1:${HTTP_PORT:-80}"
 MODEL="${MEDIA_DOCTOR_MODEL:-sonnet}"
 FIX_TIMEOUT="${MEDIA_DOCTOR_FIX_TIMEOUT:-6h}"
 SCAN_SETTLE_SECONDS="${MEDIA_DOCTOR_SCAN_SETTLE_SECONDS:-20}"
@@ -12,7 +15,8 @@ SCAN_WAIT_SECONDS="${MEDIA_DOCTOR_SCAN_WAIT_SECONDS:-1800}"
 AUDIT="${REPO}/.claude/skills/media-doctor/scripts/audit.py"
 QUEUE="${REPO}/scripts/media-doctor-queue.py"
 REPORT_SCHEMA="${REPO}/scripts/media-doctor-report.schema.json"
-LIBRARY_ITEM='^/mnt/external_ssd/(Movies|TV_Shows)/[^/]+$'
+CONTAINER_MEDIA=/media
+LIBRARY_ITEM='^/media/(Movies|TV_Shows)/[^/]+$'
 
 # An API key in the environment outranks the subscription token and bills per token.
 unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
@@ -34,9 +38,13 @@ finish() {
 
 refresh_audit() {
 	local fresh="${ROOT}/running/audit.json" saved
-	python3 "${AUDIT}" --json >"${fresh}" && queue save-audit "${fresh}"
+	python3 "${AUDIT}" --json >"${fresh}.host" &&
+		jq --arg host "${MEDIA_ROOT}" --arg seen "${CONTAINER_MEDIA}" \
+			'(.. | objects | select(has("path")) | .path) |= (if startswith($host + "/") then $seen + ltrimstr($host) else . end)' \
+			"${fresh}.host" >"${fresh}" &&
+		queue save-audit "${fresh}"
 	saved=$?
-	rm -f "${fresh}"
+	rm -f "${fresh}" "${fresh}.host"
 	return "${saved}"
 }
 
@@ -74,10 +82,12 @@ run_fix() {
 		finish "${id}" failed 1 "not a library item"
 		return
 	fi
+	path="${MEDIA_ROOT}${path#"${CONTAINER_MEDIA}"}"
 	if [[ ! -e "${path}" ]]; then
 		finish "${id}" failed 1 "the path is gone"
 		return
 	fi
+	jq --arg path "${path}" '.path = $path' "${job}" >"${job}.host" && mv "${job}.host" "${job}"
 	if [[ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]]; then
 		finish "${id}" failed 1 "no CLAUDE_CODE_OAUTH_TOKEN in the worker's env file"
 		return

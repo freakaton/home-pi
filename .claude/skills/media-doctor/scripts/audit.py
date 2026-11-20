@@ -14,15 +14,28 @@ from dataclasses import asdict, dataclass, field
 from http import HTTPStatus
 from pathlib import Path
 
-LIBRARY_ROOT = Path("/mnt/external_ssd")
+ENV_FILE = Path(".env")
+
+
+def stack_value(key: str) -> str:
+    if os.environ.get(key):
+        return os.environ[key]
+    if not ENV_FILE.exists():
+        return ""
+    for line in ENV_FILE.read_text().splitlines():
+        if line.startswith(f"{key}="):
+            return line.split("=", 1)[1].strip().strip("\"'")
+    return ""
+
+
+LIBRARY_ROOT = Path(stack_value("MEDIA_ROOT") or "media").resolve()
 MOVIES = LIBRARY_ROOT / "Movies"
 SHOWS = LIBRARY_ROOT / "TV_Shows"
-JELLYFIN_MEDIA_ROOT = Path("/media")
+CONTAINER_MEDIA_ROOT = Path("/media")
 JELLYFIN_URL = "http://127.0.0.1:8096/jellyfin"
 TRANSMISSION_RPC = "http://127.0.0.1:9091/transmission/rpc"
 SESSION_HEADER = "X-Transmission-Session-Id"
 LOOSE_NAMES_SHOWN = 3
-ENV_FILE = Path("/opt/media-harvester/.env")
 
 MODERN_CONTAINERS = {".mkv", ".mp4", ".m4v", ".webm"}
 LEGACY_CONTAINERS = {
@@ -377,15 +390,8 @@ def audit_item(path: Path, context: Context) -> Item:
     return item
 
 
-def jellyfin_api_key() -> str:
-    if os.environ.get("JELLYFIN_API_KEY"):
-        return os.environ["JELLYFIN_API_KEY"]
-    if not ENV_FILE.exists():
-        return ""
-    for line in ENV_FILE.read_text().splitlines():
-        if line.startswith("JELLYFIN_API_KEY="):
-            return line.split("=", 1)[1].strip().strip("\"'")
-    return ""
+def on_host(container_path: Path) -> Path:
+    return LIBRARY_ROOT / container_path.relative_to(CONTAINER_MEDIA_ROOT)
 
 
 def fetch_jellyfin() -> list[JellyfinEntry]:
@@ -398,7 +404,7 @@ def fetch_jellyfin() -> list[JellyfinEntry]:
     )
     request = urllib.request.Request(  # noqa: S310
         f"{JELLYFIN_URL}/Items?{query}",
-        headers={"Authorization": f'MediaBrowser Token="{jellyfin_api_key()}"'},
+        headers={"Authorization": f'MediaBrowser Token="{stack_value("JELLYFIN_API_KEY")}"'},
     )
     with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310
         raw_items = json.load(response).get("Items", [])
@@ -408,11 +414,11 @@ def fetch_jellyfin() -> list[JellyfinEntry]:
             name=raw.get("Name", ""),
             year=raw.get("ProductionYear"),
             tmdb=raw.get("ProviderIds", {}).get("Tmdb", ""),
-            path=LIBRARY_ROOT / Path(raw["Path"]).relative_to(JELLYFIN_MEDIA_ROOT),
+            path=on_host(Path(raw["Path"])),
             child_count=raw.get("ChildCount"),
         )
         for raw in raw_items
-        if raw.get("Path", "").startswith(str(JELLYFIN_MEDIA_ROOT))
+        if Path(raw.get("Path", "")).is_relative_to(CONTAINER_MEDIA_ROOT)
     ]
 
 
@@ -437,10 +443,11 @@ def fetch_torrents() -> list[Torrent]:
         return [
             Torrent(
                 id=raw["id"],
-                path=Path(raw["downloadDir"]) / raw["name"],
+                path=on_host(Path(raw["downloadDir"]) / raw["name"]),
                 done=raw["percentDone"] >= 1,
             )
             for raw in raw_torrents
+            if Path(raw["downloadDir"]).is_relative_to(CONTAINER_MEDIA_ROOT)
         ]
     raise RuntimeError("transmission session handshake failed")
 

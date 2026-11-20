@@ -1,24 +1,54 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO=/opt/media-harvester
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORKER=mediadoctor
 WORKER_HOME=/var/lib/media-doctor
-LIBRARY_OWNER="$(id -nu 1000)"
-LIBRARY_GROUP="$(id -ng 1000)"
 ENV_FILE=/etc/media-doctor/env
 VENV=/opt/media-doctor/venv
-DATA=/mnt/external_ssd/.media-harvester/data/media-doctor
-SCRATCH=/mnt/external_ssd/.media-doctor
 
 if [[ ${EUID} -ne 0 ]]; then
 	echo "run with sudo" >&2
 	exit 1
 fi
 
-stack_key() {
-	{ grep "^$1=" "${REPO}/.env" || true; } | cut -d= -f2-
+stack_value() {
+	local file value=""
+	for file in "${REPO}/.env" "${REPO}/.env.example"; do
+		value="$({ grep "^$1=" "${file}" 2>/dev/null || true; } | tail -n 1 | cut -d= -f2-)"
+		[[ -z "${value}" ]] || break
+	done
+	echo "${value}"
 }
+
+stack_path() {
+	local value
+	value="$(stack_value "$1")"
+	(cd "${REPO}" && realpath -m "${value}")
+}
+
+MEDIA_ROOT="$(stack_path MEDIA_ROOT)"
+DATA_ROOT="$(stack_path DATA_ROOT)"
+HTTP_PORT="$(stack_value HTTP_PORT)"
+AUDIT_AT="$(stack_value MEDIA_DOCTOR_AUDIT_AT)"
+PUID="$(stack_value PUID)"
+PGID="$(stack_value PGID)"
+LIBRARY_OWNER="$(id -nu "${PUID}")"
+LIBRARY_GROUP="$(getent group "${PGID}" | cut -d: -f1)"
+DATA="${DATA_ROOT}/data/media-doctor"
+SCRATCH="${MEDIA_ROOT}/.media-doctor"
+
+if [[ -z "${LIBRARY_GROUP}" ]]; then
+	echo "PGID ${PGID} is not a group on this machine" >&2
+	exit 1
+fi
+
+for path in "${REPO}" "${MEDIA_ROOT}" "${DATA_ROOT}"; do
+	if [[ "${path}/" == /home/* || "${path}/" == /root/* ]]; then
+		echo "${path} is under /home or /root, which the worker's sandbox hides. Move it elsewhere." >&2
+		exit 1
+	fi
+done
 
 if ! id "${WORKER}" >/dev/null 2>&1; then
 	useradd --system --user-group --groups "${LIBRARY_GROUP}" \
@@ -31,14 +61,7 @@ install -d -o "${LIBRARY_OWNER}" -g "${LIBRARY_GROUP}" -m 2775 \
 if [[ ! -e "${ENV_FILE}" ]]; then
 	install -d -m 755 "$(dirname "${ENV_FILE}")"
 	install -m 600 /dev/null "${ENV_FILE}"
-	jellyfin_key="$(stack_key JELLYFIN_API_KEY)"
-	tmdb_key="$(stack_key TMDB_API_KEY)"
-	cat >"${ENV_FILE}" <<-ENV
-		CLAUDE_CODE_OAUTH_TOKEN=
-		JELLYFIN_API_KEY=${jellyfin_key}
-		TMDB_API_KEY=${tmdb_key}
-		MEDIA_DOCTOR_MODEL=sonnet
-	ENV
+	echo "CLAUDE_CODE_OAUTH_TOKEN=" >"${ENV_FILE}"
 fi
 
 if [[ -e "${DATA}/doctor.db" ]]; then
@@ -63,11 +86,18 @@ if [[ ! -x "${WORKER_HOME}/.local/bin/claude" ]]; then
 fi
 
 for unit in "${REPO}"/deploy/systemd/media-doctor*.{path,service,timer}; do
-	sed "s/@LIBRARY_GROUP@/${LIBRARY_GROUP}/" "${unit}" >"/etc/systemd/system/$(basename "${unit}")"
+	sed -e "s|@REPO@|${REPO}|g" \
+		-e "s|@MEDIA_ROOT@|${MEDIA_ROOT}|g" \
+		-e "s|@DATA_ROOT@|${DATA_ROOT}|g" \
+		-e "s|@LIBRARY_GROUP@|${LIBRARY_GROUP}|g" \
+		-e "s|@HTTP_PORT@|${HTTP_PORT}|g" \
+		-e "s|@AUDIT_AT@|${AUDIT_AT}|g" \
+		"${unit}" >"/etc/systemd/system/$(basename "${unit}")"
 	chmod 644 "/etc/systemd/system/$(basename "${unit}")"
 done
 systemctl daemon-reload
-systemctl enable --now media-doctor.path media-doctor-audit.timer
+systemctl enable media-doctor.path media-doctor-audit.timer
+systemctl restart media-doctor.path media-doctor-audit.timer
 
 claude_version="$(sudo -u "${WORKER}" -H "${WORKER_HOME}/.local/bin/claude" --version)" || true
 echo "media doctor installed. claude: ${claude_version}"

@@ -14,8 +14,8 @@ class Settings(BaseSettings):
     jellyfin_url: str = "http://jellyfin:8096/jellyfin"
     jellyfin_api_key: str = ""
 
-    movies_dir: str = "/mnt/external_ssd/Movies"
-    tv_dir: str = "/mnt/external_ssd/TV_Shows"
+    movies_dir: str = "/media/Movies"
+    tv_dir: str = "/media/TV_Shows"
 
     data_dir: str = "/data"
 
