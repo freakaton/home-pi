@@ -23,6 +23,13 @@ repos:
       - id: end-of-file-fixer
       - id: trailing-whitespace
       - id: detect-private-key
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-json
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
 
   - repo: https://github.com/adrienverge/yamllint.git
     rev: cba56bcde1fdd01c1deb3f945e69764c291a6530  # frozen: v1.38.0
@@ -39,6 +46,7 @@ repos:
     rev: 745eface02aef23e168a8afb6b5737818efbea95  # frozen: v0.11.0.1
     hooks:
       - id: shellcheck
+        args: ["--enable=all", "--severity=style"]
 
   - repo: https://github.com/DavidAnson/markdownlint-cli2
     rev: d4df4cec471ce155946474590d7b95920f623ccb  # frozen: v0.24.2

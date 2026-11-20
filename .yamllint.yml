@@ -1,9 +1,9 @@
 ---
 extends: default
 rules:
-  line-length: disable
-  truthy: disable
-  comments-indentation: disable
-  comments: false
+  line-length:
+    max: 120
+  truthy:
+    check-keys: false  # GitHub Actions uses `on:` as a key
 ignore: |
   .venv

@@ -1,2 +1,4 @@
 ---
-MD013: false
+MD013:
+  line_length: 120
+  tables: false  # wide tables cannot be wrapped
