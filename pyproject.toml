@@ -88,6 +88,6 @@ relative_files = true
 source = ["harvester_api/src/harvester_api"]
 
 [tool.coverage.report]
-fail_under = 95
+fail_under = 100
 skip_covered = true
 show_missing = true

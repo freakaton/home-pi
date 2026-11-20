@@ -15,7 +15,7 @@
 
 ## Checks
 
-CI runs them as stages: linters → pyright → tests → coverage (at least 95%), summed up by the
+CI runs them as stages: linters → pyright → tests → coverage (100%), summed up by the
 `CI passed` check that `main` requires. The linters run
 through pre-commit over the whole repo: ruff, shellcheck, yamllint, actionlint, markdownlint and
 file hygiene. Before opening a PR, from the repo root:

@@ -127,10 +127,7 @@ def _extract_subtitles(name: str) -> list[str]:
         end = min(len(name), m.end() + 40)
         window = name[start:end]
         for tok_match in _LANG_TOKEN.finditer(window):
-            tok = tok_match.group(0).upper()
-            if tok in {"SUB", "SUBS"}:
-                continue
-            code = _LANG_MAP.get(tok)
+            code = _LANG_MAP.get(tok_match.group(0).upper())
             if code and code not in seen:
                 seen.add(code)
                 out.append(code)
