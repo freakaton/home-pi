@@ -86,7 +86,7 @@ mkvmerge -o "$WORK/out.mkv" \
 `--track-order` (fileIndex:trackId) puts the new track back where the old one sat. For an `.ass`
 subtitle use `.ass` in and out — ffsubsync keeps the styling.
 
-This writes a new file, so the rules for replaced files and seeded items in SKILL.md apply. A sidecar
+This writes a new file, so the rules for replaced files in SKILL.md apply. A sidecar
 subtitle that is being muxed for the first time should simply be measured first and muxed in its
 corrected form.
 

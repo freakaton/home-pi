@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from harvester_api.features.library import doctor, store
 from harvester_api.features.library.models import Audit, AuditItem, Finding, Job, Report
-from harvester_api.settings import settings
+from harvester_api.settings import Settings, settings
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 WORKER_QUEUE = SCRIPTS / "media-doctor-queue.py"
@@ -135,6 +135,7 @@ def run_next(doctor_dir: Path, status: str = "done", error: str = "", output: st
 @pytest.fixture
 def doctor_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(settings, "data_dir", str(tmp_path))
+    monkeypatch.setattr(settings, "doctor_ai", True)
     root = tmp_path / "media-doctor"
     root.mkdir()
     return root
@@ -143,6 +144,12 @@ def doctor_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.fixture
 def audited(doctor_dir: Path) -> Path:
     save_audit(doctor_dir, AUDIT)
+    return doctor_dir
+
+
+@pytest.fixture
+def without_ai(doctor_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(settings, "doctor_ai", False)
     return doctor_dir
 
 
@@ -489,3 +496,33 @@ def test_history_shows_the_latest_jobs_and_offers_the_rest(client: TestClient, a
 def test_a_job_still_running_has_no_duration_yet() -> None:
     job = Job(id="j1", kind="fix", source="button", created_at=datetime.now(UTC), started_at=datetime.now(UTC))
     assert job.duration is None
+
+
+@pytest.mark.parametrize(("value", "expected"), [("", False), ("true", True)])
+def test_the_ai_flag_compose_passes_turns_the_ai_doctor_on(value: str, expected: bool) -> None:  # noqa: FBT001
+    assert Settings(prowlarr_api_key="key", doctor_ai=value).doctor_ai is expected  # pyright: ignore[reportArgumentType]
+
+
+@pytest.mark.usefixtures("audited", "without_ai")
+def test_without_ai_a_check_queues_only_what_the_scripts_fix(client: TestClient) -> None:
+    [job] = client.post("/library/autofix").json()
+    assert job["path"] == WRONG_DEFAULT
+
+
+@pytest.mark.usefixtures("audited", "without_ai")
+def test_without_ai_only_items_the_scripts_can_help_get_a_fix_button(client: TestClient) -> None:
+    page = client.get("/library/health/panel").text
+    assert f'data-fix="{WRONG_DEFAULT}"' in page
+    assert f'data-fix="{LOOSE_AUDIO}"' not in page
+
+
+@pytest.mark.usefixtures("without_ai")
+def test_without_ai_the_page_says_what_needs_ai_and_takes_no_hints(client: TestClient, audited: Path) -> None:
+    client.post("/library/doctor", data={"path": LOOSE_AUDIO})
+    run_next(audited)
+    page = client.get("/library/health").text
+    assert "Running without AI" in page
+    assert '<b class="ai-only">needs AI</b>' in page
+    assert "Still listed after the basic doctor" in page
+    assert 'class="hint"' not in page
+    assert 'class="meta spend"' not in page

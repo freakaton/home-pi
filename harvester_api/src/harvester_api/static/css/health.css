@@ -53,13 +53,16 @@
 .guide ul { margin: 0; padding: 0 0 0 20px; font-size: 16px; }
 .guide li { margin-bottom: 4px; }
 .guide .codes { display: block; font: 13px/1.5 var(--mono); color: var(--ink-soft); }
-.guide .auto {
+.guide .auto,
+.guide .ai-only {
   padding: 0 5px;
   border: 1px solid var(--ink);
   background: var(--teal);
   font: 700 12px/1.5 var(--mono);
   color: var(--bevel-light);
 }
+.guide .ai-only { background: transparent; color: var(--ink-soft); }
+.guide .basic-mode { margin-top: 12px; font-weight: 700; }
 
 .jobs,
 .items,

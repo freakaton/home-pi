@@ -14,6 +14,9 @@ SEVERITIES: tuple[Severity, ...] = ("fix", "review", "info")
 ACTIONABLE: tuple[Severity, ...] = ("fix", "review")
 UNTOUCHABLE_CODES = frozenset({"incomplete", "missing"})
 LOSSLESS_REVIEW_CODES = frozenset({"default-audio", "untagged-audio", "untagged-subs", "extras-folder"})
+BASIC_FIXES: frozenset[tuple[str, Severity]] = frozenset(
+    {("default-audio", "review"), ("extras-folder", "review"), ("misplaced", "fix")}
+)
 
 
 class Finding(BaseModel):
@@ -24,7 +27,12 @@ class Finding(BaseModel):
     count: int = 1
 
     @property
-    def fixed_unattended(self) -> bool:
+    def basic(self) -> bool:
+        return (self.code, self.severity) in BASIC_FIXES
+
+    def fixed_unattended(self, *, ai: bool) -> bool:
+        if not ai:
+            return self.basic
         return self.severity == "fix" or self.code in LOSSLESS_REVIEW_CODES
 
 
@@ -54,9 +62,11 @@ class AuditItem(BaseModel):
         codes = {finding.code for finding in self.findings}
         return self.severity in ACTIONABLE and not codes & UNTOUCHABLE_CODES
 
-    @property
-    def fixed_unattended(self) -> bool:
-        return self.fixable and any(finding.fixed_unattended for finding in self.findings)
+    def fixable_by(self, *, ai: bool) -> bool:
+        return self.fixable and (ai or any(finding.basic for finding in self.findings))
+
+    def fixed_unattended(self, *, ai: bool) -> bool:
+        return self.fixable and any(finding.fixed_unattended(ai=ai) for finding in self.findings)
 
     @property
     def problems(self) -> str:
@@ -134,6 +144,7 @@ class Spend(BaseModel):
 
 
 class Health(BaseModel):
+    ai: bool = False
     checked_at: datetime | None = None
     notes: list[str] = Field(default_factory=list)
     items: list[AuditItem] = Field(default_factory=list[AuditItem])
@@ -143,6 +154,15 @@ class Health(BaseModel):
     earlier: int = 0
     last_fixes: dict[str, Job] = Field(default_factory=dict)
     spend: Spend
+
+    @property
+    def automatic(self) -> dict[Severity, frozenset[str]]:
+        if self.ai:
+            return {"fix": frozenset(), "review": LOSSLESS_REVIEW_CODES}
+        return {
+            severity: frozenset(code for code, basic_severity in BASIC_FIXES if basic_severity == severity)
+            for severity in ACTIONABLE
+        }
 
     @property
     def busy_paths(self) -> set[str]:

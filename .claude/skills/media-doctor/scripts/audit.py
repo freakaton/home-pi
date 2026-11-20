@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
 ENV_FILE = Path(".env")
 
@@ -346,14 +347,17 @@ def merged(findings: list[Finding]) -> list[Finding]:
     return list(groups.values())
 
 
-def torrent_label(path: Path, torrents: list[Torrent]) -> str:
+def torrents_of(path: Path, torrents: list[Torrent]) -> list[Torrent]:
     path = path.with_suffix("") if path.suffix == ".part" else path
-    owners = [
+    return [
         torrent
         for torrent in torrents
         if torrent.path == path or path in torrent.path.parents or torrent.path in path.parents
     ]
-    return ", ".join(f"#{torrent.id}" for torrent in owners)
+
+
+def torrent_label(path: Path, torrents: list[Torrent]) -> str:
+    return ", ".join(f"#{torrent.id}" for torrent in torrents_of(path, torrents))
 
 
 def partial_download(torrent: str) -> Finding:
@@ -422,34 +426,32 @@ def fetch_jellyfin() -> list[JellyfinEntry]:
     ]
 
 
-def fetch_torrents() -> list[Torrent]:
-    payload = json.dumps(
-        {
-            "method": "torrent-get",
-            "arguments": {"fields": ["id", "name", "downloadDir", "percentDone"]},
-        }
-    ).encode()
+def transmission_rpc(method: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    payload = json.dumps({"method": method, "arguments": arguments}).encode()
     session_id = ""
     for _ in range(2):
         request = urllib.request.Request(TRANSMISSION_RPC, data=payload, headers={SESSION_HEADER: session_id})
         try:
             with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
-                raw_torrents = json.load(response)["arguments"]["torrents"]
+                return json.load(response)
         except urllib.error.HTTPError as error:
             if error.code != HTTPStatus.CONFLICT:
                 raise
             session_id = error.headers.get(SESSION_HEADER, "")
-            continue
-        return [
-            Torrent(
-                id=raw["id"],
-                path=on_host(Path(raw["downloadDir"]) / raw["name"]),
-                done=raw["percentDone"] >= 1,
-            )
-            for raw in raw_torrents
-            if Path(raw["downloadDir"]).is_relative_to(CONTAINER_MEDIA_ROOT)
-        ]
     raise RuntimeError("transmission session handshake failed")
+
+
+def fetch_torrents() -> list[Torrent]:
+    reply = transmission_rpc("torrent-get", {"fields": ["id", "name", "downloadDir", "percentDone"]})
+    return [
+        Torrent(
+            id=raw["id"],
+            path=on_host(Path(raw["downloadDir"]) / raw["name"]),
+            done=raw["percentDone"] >= 1,
+        )
+        for raw in reply["arguments"]["torrents"]
+        if Path(raw["downloadDir"]).is_relative_to(CONTAINER_MEDIA_ROOT)
+    ]
 
 
 def load_context() -> Context:

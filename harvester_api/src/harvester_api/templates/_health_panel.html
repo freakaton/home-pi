@@ -142,6 +142,7 @@
   {% if health.earlier %}
   <p class="meta more"><a href="?history=all">{{ t("health.history_all") | replace("{n}", health.earlier | string) }}</a></p>
   {% endif %}
+  {% if health.ai %}
   <p class="meta spend">
     {% if health.spend.runs %}
     <b>{{ fill(t("health.spend"), {
@@ -153,6 +154,7 @@
     {% endif %}
     {{ t("health.spend_note") }}
   </p>
+  {% endif %}
 </section>
 {% endif %}
 
@@ -167,7 +169,7 @@
     <li class="item is-{{ item.severity }}">
       <div class="item-head">
         <span class="item-name">{{ item.name }}</span>
-        {% if item.fixable and (busy or not last) %}
+        {% if item.fixable_by(ai=health.ai) and (busy or not last) %}
         <button class="btn" type="button" data-fix="{{ item.path }}"{% if busy %} disabled{% endif %}>
           {{ t("health.fix_pending") if busy else t("health.fix") }}
         </button>
@@ -199,10 +201,12 @@
         {% if details and details.needs_you %}
         <p class="needs-title">{{ t("health.report.needs_you") }}</p>
         <ul class="needs">{% for question in details.needs_you %}<li>{{ question }}</li>{% endfor %}</ul>
-        {% else %}
+        {% elif health.ai %}
         <p class="stuck">{{ t("health.stuck") }}</p>
+        {% else %}
+        <p class="stuck">{{ t("health.stuck_basic") }}</p>
         {% endif %}
-        {% if item.fixable %}
+        {% if health.ai and item.fixable %}
         <form class="hint" data-hint="{{ item.path }}">
           <input type="text" name="note" maxlength="500" autocomplete="off" placeholder="{{ t("health.hint.placeholder") }}" aria-label="{{ t("health.hint.placeholder") }}">
           <button class="btn" type="submit">{{ t("health.hint.send") }}</button>

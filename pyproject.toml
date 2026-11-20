@@ -74,7 +74,7 @@ ban-relative-imports = "parents"  # allow `from .x import y`, not `from ..x impo
 docstring-code-format = true  # format code examples inside docstrings
 
 [tool.pytest.ini_options]
-pythonpath = ["harvester_api/src"]
+pythonpath = ["harvester_api/src", ".claude/skills/media-doctor/scripts"]
 testpaths = ["harvester_api/tests"]
 asyncio_mode = "auto"
 
@@ -83,6 +83,7 @@ pythonVersion = "3.12"
 include = ["harvester_api", "scripts", ".claude/skills"]
 exclude = ["**/.venv", "**/__pycache__"]
 typeCheckingMode = "strict"
+extraPaths = [".claude/skills/media-doctor/scripts"]
 
 [tool.coverage.run]
 relative_files = true

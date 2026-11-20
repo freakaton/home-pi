@@ -110,9 +110,8 @@ mkvpropedit "$FILE" \
 ```
 
 `track:a2` is the second audio track, `track:s1` the first subtitle track (1-based, per type).
-Setting `language` updates the IETF language tag as well. Only for MKV. On a seeded file the header
-rewrite invalidates the torrent, so drop the torrent first (SKILL.md, "Seeded items") — which makes
-it worth batching every metadata fix for that file into one edit. Untagged tracks need you to find out
+Setting `language` updates the IETF language tag as well. Only for MKV. Batch every metadata fix
+for a file into one edit. Untagged tracks need you to find out
 what they are first: listen to ten seconds (`ffmpeg -ss 600 -t 10 -map 0:a:N`) or read the subtitle
 text; do not guess from track order.
 

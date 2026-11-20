@@ -68,7 +68,7 @@ def enqueue_automatic_fixes() -> list[Job]:
     return [
         enqueue("fix", "auto", item.path, item.problems)
         for item in _audited_items().values()
-        if item.fixed_unattended and not _already_tried(item)
+        if item.fixed_unattended(ai=settings.doctor_ai) and not _already_tried(item)
     ]
 
 
@@ -81,6 +81,7 @@ def health(*, whole_history: bool = False) -> Health:
     )
     history = store.history(None if whole_history else RECENT_JOBS)
     return Health(
+        ai=settings.doctor_ai,
         checked_at=audit.checked_at if audit else None,
         notes=audit.notes if audit else [],
         items=flagged,

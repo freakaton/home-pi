@@ -22,11 +22,11 @@ no argument, ask what to look at rather than auditing everything.
 - Jellyfin is a headless metadata index; Infuse (Apple devices) is the player and shows whatever
   Jellyfin decided. So "wrong title" is a Jellyfin problem and "wrong language" is a
   flag problem inside the file.
-- Transmission downloads straight into the library and keeps seeding from there. This is the main
-  thing that makes fixes delicate — see "Seeded items".
+- Transmission downloads straight into the library. Nothing is kept seeding once the doctor has
+  been through an item — see "Torrents".
 - Tools on the Pi: `ffmpeg`/`ffprobe` 5.1, `mkvmerge`/`mkvextract`/`mkvpropedit` v74, `jq`,
-  `python3`, `transmission-remote` 3.00 (talks to the container's RPC on `127.0.0.1:9091`; it
-  cannot rename, so renames go through `scripts/tr-rename.sh`), and `ffsubsync` at
+  `python3`, `transmission-remote` 3.00 (talks to the container's RPC on `127.0.0.1:9091`), and
+  `ffsubsync` at
   `/opt/media-doctor/venv/bin/ffs`. There is no `mediainfo`, `lsdvd`, `alass` or
   hardware video encoder.
 
@@ -115,7 +115,7 @@ unattended worker and an interactive run are different users cleaning up after e
 - Text subtitles are UTF-8. Original video and audio streams are copied, never re-encoded.
 
 Do not rename things that already work. An ugly release name that Jellyfin matched correctly is not
-a finding; renaming it buys nothing and costs a rescan and a Transmission round-trip.
+a finding; renaming it buys nothing and costs a rescan.
 
 ## Protecting what is there
 
@@ -127,31 +127,23 @@ half-written file.
 what it replaces, along with the sidecars it took in. No copy of the original is kept anywhere, so
 the verify step is the only safety net: do not skip any part of it.
 
-**Seeded items.** If the audit shows a torrent id, Transmission is reading those exact bytes at that
-exact path.
+**Torrents.** The library is not kept seeding: a correct library beats seeding. Rename and move
+with plain `mv`, and edit or replace files without regard for the torrent. When you are done with an
+item, remove its finished torrent from Transmission and keep the data:
 
-- A pure rename or move is safe if Transmission does it — it keeps seeding under the new name.
-  Commands are in `references/naming.md`. A plain `mv` leaves the torrent pointing at nothing.
-- Anything that changes file content breaks the torrent for that file. That includes `mkvpropedit`:
-  an in-place flag edit rewrites the header, so the pieces no longer hash. The user's standing
-  decision is that a correct library beats seeding: drop the torrent, keep the data, and carry on
-  as if the item had never been seeded.
+```bash
+transmission-remote 127.0.0.1:9091 -t ID -r
+```
 
-  ```bash
-  transmission-remote 127.0.0.1:9091 -t ID -r
-  ```
-
-  `-r` removes the torrent and leaves the files; never use `-rad`, which deletes them. Remove it
-  only once the fix is certain to go ahead — for a remux, after the new file is built and verified;
-  for an in-place edit, just before it. Do not keep a second copy around for seeding.
-- A fix that needs no content change must not cost the torrent. Renames, moves between libraries
-  and folder restructuring go through Transmission and keep seeding.
-- Never touch an item whose audit says `incomplete`.
+`-r` removes the torrent and leaves the files; never use `-rad`, which deletes them. Remove it
+before an in-place edit, so peers never get pieces of a changed file. An unattended run starts with
+the torrent already removed by the worker. Never touch an item whose
+audit says `incomplete`: Transmission is still writing it.
 
 **Ask before:** deleting anything other than what a verified fix replaces; removing a torrent for
 any reason other than the one above; re-encoding video or audio; restructuring a whole show with
 many seasons; any fix where you are unsure what the title actually is. Everything else — lossless
-muxing, flag and tag fixes, renames and moves through Transmission, extras folders, junk (`._*`,
+muxing, flag and tag fixes, renames and moves, extras folders, junk (`._*`,
 `.DS_Store`) — just do and report.
 
 **mkvmerge exit codes:** 0 clean, 1 finished with warnings (the file is usually fine — read them),
@@ -178,9 +170,9 @@ its environment. Anything that needs more than that (mounting a disc image) is a
 
 - Do only lossless fixes: muxing sidecars, charset and tag
   fixes, default flags, sync corrections that pass the checks in `references/subtitle-sync.md`,
-  Transmission-side renames for `episode-unparsed` and `extras-folder`, and moving a `misplaced`
-  item marked `fix` into the right library. Dropping the torrent for a content fix is allowed here
-  too.
+  renames for `episode-unparsed` and `extras-folder`, and moving a `misplaced` item marked `fix`
+  into the right library. Leave `torrents_dropped` empty: the worker removed the torrent before
+  the run and lists it there itself.
 - Leave everything on the "Ask before" list untouched and record it as needing the user, along with
   any identity question (`jellyfin-unmatched` where the title is not obvious from the file).
 - End with the report. The worker asks for it as structured fields and the health page shows them
