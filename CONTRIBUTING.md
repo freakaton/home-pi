@@ -40,7 +40,7 @@ Run the same checks locally before you push. From the repo root:
 uvx pre-commit run --all-files
 ```
 
-This runs ruff (lint and format) on all Python, shellcheck on shell scripts, markdownlint on docs,
+This runs ruff (lint and format) on all Python, shellcheck on shell scripts,
 checks that `uv.lock` matches `pyproject.toml`, and checks YAML, GitHub workflows, whitespace and
 accidentally committed keys. Most problems are fixed in place; run
 it again to confirm. `uvx pre-commit install` makes it run on every commit.

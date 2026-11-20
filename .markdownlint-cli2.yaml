@@ -1,5 +1,0 @@
----
-ignores:
-  - CODE_OF_CONDUCT.md  # Contributor Covenant, kept verbatim
-  - CLAUDE.md  # must start with the @AGENTS.md import
-  - .github/pull_request_template.md  # sections start at ##

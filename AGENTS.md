@@ -17,8 +17,8 @@
 
 CI runs them as stages: linters → pyright → tests → coverage (100%), summed up by the
 `CI passed` check. `main` requires every stage and `CI passed`. The linters run
-through pre-commit over the whole repo: ruff, shellcheck, yamllint, actionlint, markdownlint and
-file hygiene. Before opening a PR, from the repo root:
+through pre-commit over the whole repo: ruff, shellcheck, yamllint, actionlint and file
+hygiene. Before opening a PR, from the repo root:
 
 ```shell
 uvx pre-commit run --all-files
