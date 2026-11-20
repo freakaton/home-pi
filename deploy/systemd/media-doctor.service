@@ -1,23 +1,24 @@
 [Unit]
 Description=Media doctor worker: runs queued library checks and fixes
 After=network-online.target docker.service
-RequiresMountsFor=/mnt/external_ssd
+RequiresMountsFor=@MEDIA_ROOT@ @DATA_ROOT@
 
 [Service]
 Type=oneshot
 User=mediadoctor
 Group=@LIBRARY_GROUP@
 UMask=0002
-WorkingDirectory=/opt/media-harvester
+WorkingDirectory=@REPO@
 EnvironmentFile=/etc/media-doctor/env
+EnvironmentFile=@REPO@/.env
 Environment=HOME=/var/lib/media-doctor
 Environment=PATH=/var/lib/media-doctor/.local/bin:/usr/local/bin:/usr/bin:/bin
 Environment=DISABLE_AUTOUPDATER=1
-ExecStart=/opt/media-harvester/scripts/media-doctor-worker.sh
+ExecStart=@REPO@/scripts/media-doctor-worker.sh
 TimeoutStartSec=12h
 Nice=10
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-ReadWritePaths=/mnt/external_ssd /var/lib/media-doctor
+ReadWritePaths=@MEDIA_ROOT@ @DATA_ROOT@ /var/lib/media-doctor

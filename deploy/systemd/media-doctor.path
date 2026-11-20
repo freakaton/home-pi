@@ -2,7 +2,7 @@
 Description=Start the media doctor worker when a job is queued
 
 [Path]
-PathExists=/mnt/external_ssd/.media-harvester/data/media-doctor/wake
+PathExists=@DATA_ROOT@/data/media-doctor/wake
 Unit=media-doctor.service
 
 [Install]

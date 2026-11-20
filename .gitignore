@@ -6,6 +6,7 @@ __pycache__/
 .env
 config/
 data/
+/media/
 .pytest_cache/
 .venv/
 .coverage

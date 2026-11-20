@@ -32,7 +32,11 @@ a finished check (POST /library/autofix) ────┘   data/media-doctor/wak
 ```
 
 The app never runs ffmpeg and never mounts the library. It and the worker share one SQLite file
-through `/mnt/external_ssd/.media-harvester/data` (`/data` in the container). All work on media happens on the host.
+through `$DATA_ROOT/data` (`/data` in the container). All work on media happens on the host.
+
+The containers see the library at `/media`, the host at `MEDIA_ROOT`. The app stores `/media/…`
+paths; the worker turns a job's path into the host one before the fix and the audit's host paths
+into `/media/…` ones before saving them.
 
 ## The database
 
@@ -45,12 +49,12 @@ through `/mnt/external_ssd/.media-harvester/data` (`/data` in the container). Al
 | `audits` | every library check as the JSON `audit.py` printed; the page shows the newest |
 
 ```shell
-sqlite3 /mnt/external_ssd/.media-harvester/data/media-doctor/doctor.db \
+sqlite3 "$DATA_ROOT/data/media-doctor/doctor.db" \
   "SELECT finished_at, status, path, cost_usd FROM jobs WHERE kind = 'fix' ORDER BY finished_at DESC LIMIT 20"
 ```
 
-The file is written by two users: the container (uid 1000) and `mediadoctor`, both in the group of
-the uid 1000 library owner, so it has to stay group-writable. SQLite creates files as 644 whatever the umask, so
+The file is written by two users: the container (`PUID`) and `mediadoctor`, both in the `PGID`
+group, so it has to stay group-writable. SQLite creates files as 644 whatever the umask, so
 the app sets the mode when it creates the file and the install script sets it again.
 
 ## What gets fixed without asking
@@ -92,7 +96,8 @@ days. The runs are on the subscription, so the price is an estimate of value and
 | systemd units | `deploy/systemd/media-doctor*.{path,service,timer}` |
 | Host setup, safe to re-run | `deploy/install-media-doctor.sh` |
 | Download hook | `scripts/torrent-done.sh` |
-| Worker's secrets and settings, outside git | `/etc/media-doctor/env` (root, mode 600) |
+| Worker's settings | the stack's `.env`, under "Media doctor" |
+| Worker's Claude token, outside git | `/etc/media-doctor/env` (root, mode 600) |
 
 A job goes `queued` → `running` → `done` or `failed`. A job the worker was killed in the middle of
 is marked failed on the next start. Asking for the same item twice while it waits keeps one job.
@@ -101,8 +106,12 @@ is marked failed on the next start. Asking for the same item twice while it wait
 
 ```shell
 ssh <your-host>
-sudo /opt/media-harvester/deploy/install-media-doctor.sh
+cd <the repo> && sudo deploy/install-media-doctor.sh
 ```
+
+The repo, `MEDIA_ROOT` and `DATA_ROOT` must be outside `/home` and `/root`: the worker's sandbox
+hides both. The script reads paths, `PUID`/`PGID`, `HTTP_PORT` and `MEDIA_DOCTOR_AUDIT_AT` from
+`.env` and writes them into the units, so re-run it after changing any of them.
 
 That creates the `mediadoctor` user, the data folder, `/etc/media-doctor/env`, the shared
 `ffsubsync` venv in `/opt/media-doctor/venv`, a host `transmission-remote`, Claude Code in the
@@ -126,8 +135,8 @@ The token lasts a year. Until it is there, checks work and every fix job fails w
 ## Billing guard
 
 `ANTHROPIC_API_KEY` outranks the subscription token, and in `-p` mode Claude Code uses it without
-asking. So the worker never sees the stack's `.env`: it has its own env file, the script unsets
-`ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`, and it refuses to start a fix without
+asking. So the script unsets `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` whatever `.env` or
+the env file holds, and it refuses to start a fix without
 `CLAUDE_CODE_OAUTH_TOKEN`. Do not add `--bare` to the worker's command: bare mode ignores the
 subscription token and does not load skills. Auto-update is off for the worker
 (`DISABLE_AUTOUPDATER=1`) so its behaviour changes only when someone updates it on purpose:
@@ -142,8 +151,8 @@ Fix jobs run with permission prompts off, so the limits come from the account an
 
 - `mediadoctor` has no sudo and no docker, and is in the library owner's group only for
   library write access.
-- The unit mounts everything read-only except `/mnt/external_ssd` (which holds `data/media-doctor`)
-  and the worker's home. It cannot edit the repo, the skill or the hook.
+- The unit mounts everything read-only except `MEDIA_ROOT`, `DATA_ROOT` (which holds
+  `data/media-doctor`) and the worker's home. It cannot edit the repo, the skill or the hook.
 - The endpoint accepts only a top-level entry of `Movies` or `TV_Shows`; the button additionally
   requires the path to be in the latest check. The worker checks the shape again and that the path
   exists.
@@ -159,9 +168,10 @@ Fix jobs run with permission prompts off, so the limits come from the account an
 | To | Do |
 | --- | --- |
 | See what the worker did | `journalctl -u media-doctor -e`, or the reports on `/library/health` |
-| Run a check now | the button, or `curl -X POST http://127.0.0.1/library/audit` |
-| Change the model | `MEDIA_DOCTOR_MODEL=` in `/etc/media-doctor/env` (default `sonnet`) |
-| Change the per-fix time limit | `MEDIA_DOCTOR_FIX_TIMEOUT=` in the env file (default `6h`) |
+| Run a check now | the button, or `curl -X POST http://127.0.0.1:$HTTP_PORT/library/audit` |
+| Change the model | `MEDIA_DOCTOR_MODEL=` in `.env` (default `sonnet`) |
+| Change the per-fix time limit | `MEDIA_DOCTOR_FIX_TIMEOUT=` in `.env` (default `6h`) |
+| Move the nightly check | `MEDIA_DOCTOR_AUDIT_AT=` in `.env` (default `04:30`), then re-run the install script |
 | Stop the worker, checks and fixes alike | `sudo systemctl disable --now media-doctor.path` |
 | Stop the nightly check | `sudo systemctl disable --now media-doctor-audit.timer` |
 | Pick up changed unit files | re-run the install script |
