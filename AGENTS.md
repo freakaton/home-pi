@@ -2,6 +2,7 @@
 
 ## Layout
 
+- `pyproject.toml`, `uv.lock`: the one Python project for the repo, with all tool settings.
 - `harvester_api/`: the web app (FastAPI, Jinja/HTMX). Code is split into layers that only import
   downwards: `domain` at the bottom, `integrations` and `web` beside each other above it, `features`
   on top. `tests/test_layering.py` enforces it.
@@ -14,15 +15,17 @@
 
 ## Checks
 
-Run from `harvester_api/` before opening a PR:
+CI runs them as stages: linters → pyright → tests → coverage (at least 95%). The linters run
+through pre-commit over the whole repo: ruff, shellcheck, yamllint, actionlint, markdownlint and
+file hygiene. Before opening a PR, from the repo root:
 
-```
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run pytest
+```shell
+uvx pre-commit run --all-files
+uv run pyright
+uv run coverage run -m pytest && uv run coverage report
 ```
 
-From the repo root, `docker compose config -q` must pass and `docker compose build` must succeed.
+`docker compose config -q` must pass and `docker compose build` must succeed.
 
 ## Conventions
 

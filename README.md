@@ -44,12 +44,7 @@ in `/mnt/external_ssd/.media-harvester`, and uid/gid 1000. Configurable paths ar
    `script-torrent-done-filename` at `/scripts/torrent-done.sh`.
 6. Optional: `sudo deploy/install-media-doctor.sh` for the library doctor.
 
-## Development
+## Contributing
 
-```
-cd harvester_api
-uv sync
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run pytest
-```
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup,
+checks and how PRs are merged, and [SECURITY.md](SECURITY.md) to report a vulnerability privately.

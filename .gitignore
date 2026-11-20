@@ -8,5 +8,6 @@ config/
 data/
 .pytest_cache/
 .venv/
-.mypy_cache/
+.coverage
 .ruff_cache/
+tasks/
