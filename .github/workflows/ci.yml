@@ -79,7 +79,7 @@ jobs:
           if-no-files-found: error
 
   coverage:
-    name: Coverage (100%)
+    name: Coverage
     needs: tests
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
