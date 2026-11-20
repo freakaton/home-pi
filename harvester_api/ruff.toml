@@ -1,0 +1,162 @@
+target-version = "py312"
+line-length = 120
+src = ["src"]
+
+[lint]
+select = [
+    # The following rules are the best candidates for enabling short-term:
+    "B",   # flake8-bugbear
+    "RUF", # ruff-specific rules
+    "LOG", # flake8-logging
+    "C4",  # flake8-comprehensions
+    "INP", # flake8-no-pep420
+    "SIM", # flake8-simplify
+    # "N",   # pep8-naming
+    "PIE", # flake8-pie
+    "PYI", # flake8-pyi
+    # "ERA", # flake8-eradicate
+    "RET", # flake8-return
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "D",   # pydocstyle
+    # "PT",  # flake8-pytest-style (this only makes sense once we switch to pytest)
+
+
+    "F401",    # pyflakes: unused import. We have it separate from pyflakes because we break too many other rules from pyflakes for now
+    "I",       # isort
+    "UP",      # pyupgrade
+    "YTT",     # flake8-2020
+    "ASYNC",   # flake8-async
+    "FBT003",  # flake8-boolean-trap
+    "COM",     # flake8-commas
+    "T10",     # flake8-debugger
+    "EXE",     # flake8-executable
+    "ISC",     # flake8-implicit-str-concat
+    "G010",    # Logging statement uses warn instead of warning
+    "G201",    # Logging .exception(...) should be used instead of .error(..., exc_info=True)
+    "G202",    # Logging statement has redundant exc_info
+    "RSE",     # flake8-raise
+    "T20",     # flake8-print
+    "G",       # flake8-logging-format
+    "PGH",     # pygrep-hooks
+    "PL",      # pylint
+    "PLC0414", # Import alias does not rename original package
+    "TRY",     # tryceratops
+    "FLY",     # flynt
+    "FURB",    # Refurb
+    "Q",       # flake8-quotes
+    "PLC0415", # pylint: import outside top-level
+
+
+    # "PERF",    # Perflint
+    # "ANN001", # missing type annotation for arguments
+    # "ANN002",  # missing type annotation for *args
+    # "ANN003",  # missing type annotation for **kwargs
+    "S",     # flake8-bandit (security scan)
+    # "BLE",    # flake8-blind-except
+    # "TC", # flake8-type-checking # Maybe we don't need this, TC001 feels like droch
+    # "ARG", # flake8-unused-arguments
+    # "PTH", # flake8-use-pathlib
+    # "DTZ",  # flake8-datetimez
+    # "C90", # mccabe
+    "F", # pyflakes
+
+    # # Framework-specific
+    # "DJ",  # flake8-django
+    "NPY", # NumPy specific rules
+
+]
+unfixable = [
+    "ERA001", # eradicate: found commented out code (can be dangerous if fixed automatically)
+]
+ignore = [
+    ### The following rules are recommended to be ignored by ruff when using ruff format ###
+    "W191",   # Checks for indentation that uses tabs
+    "E111",   # Checks for indentation with a non-multiple of 4 spaces
+    "E114",   # Checks for indentation of comments with a non-multiple of 4 spaces
+    "E117",   # Checks for over-indented code
+    "A",      # flake8-builtins
+    "EM",     # flake8-errmsg
+    "D100",   # Missing docstring in public module
+    "D101",   # Missing docstring in public class
+    "D102",   # Missing docstring in public method
+    "D103",   # Missing docstring in public function
+    "D104",   # Missing docstring in public package
+    "D105",   # Missing docstring in magic method
+    "D106",   # Missing docstring in public nested class
+    "D107",   # Missing docstring in __init__
+    "D213",   # Multi-line docstring summary should start at the second line
+    "D400",   # First line should end with a period
+    "D415",   # First line should end with a period, question mark, or exclamation point
+    "D206",   # Checks for docstrings that are indented with tabs
+    "D300",   # Checks for docstrings that use '''single quotes''' instead of """double quotes"""
+    "Q000",   # Checks for inline strings that use single quotes or double quotes
+    "Q001",   # Checks for multiline strings that use single quotes or double quotes
+    "Q002",   # Checks for docstrings that use single quotes or double quotes
+    "Q003",   # Checks for strings that include escaped quotes
+    "COM812", # Checks for the absence of trailing commas
+    "COM819", # Checks for the presence of prohibited trailing commas
+    "ISC001", # Checks for implicitly concatenated strings on a single line
+    "ISC002", # Checks for implicitly concatenated strings that span multiple lines
+
+    # Framework-specific
+
+    "PL",  # pylint
+    "TD",  # flake8-todos
+    "DOC", # pydocstyle
+
+    ### The other rules ###
+    "D203",   # 1 blank line required before class docstring
+    "D205",   # 1 blank line required between summary line and description
+    "ARG001", # Unused first argument
+    "ARG002", # Unused method argument
+    "TRY003", # Avoid specifying long messages outside the exception class
+    "TRY300", # Consider moving statement into the else clause
+    "PT019",  # Fixture without value is injected as parameter, use @pytest.mark.usefixtures instead
+    # (usefixtures doesn't play well with IDE features such as auto-renaming)
+    "SIM108",   # Use ternary operator instead of if-else block (ternaries lie to coverage)
+    "RET505",   # Unnecessary `else` after `return` statement
+    "N805",     # First argument of a method should be named `self` (pydantic validators don't play well with this)
+    "RET506",   # Unnecessary `elif` after `raise` statement
+    "FURB101",  # Refurb: open and read should be replaced by Path({filename}).{suggestion}
+    "FURB103",  # Refurb: open and write should be replaced by Path({filename}).{suggestion}
+    "FURB113",  # Refurb: Use extend instead of repeatedly calling list.append()
+    "FURB118",  # Use operator.* alternative instead of defining a function
+    "FURB140",  # Use itertools.starmap instead of the generator
+    "FURB148",  # enumerate value is unused, use for x in range(len(y)) instead
+    "FURB162",  # Unnecessary timezone replacement with zero offset. TODO: Remove this when we drop support for python 3.10
+    "G001",     # Logging statement uses str.format
+    "G004",     # Logging statement uses f-string
+    "ASYNC109", # ASYNC109 Async function definition with a `timeout` parameter (false positive for httpx passthrough)
+    "ASYNC230", # ASYNC230 Async functions should not open files with blocking methods like `open`
+    "RUF012",   # Mutable class attributes should be annotated with `typing.ClassVar`
+
+    # TEMPORARILY DISABLED RULES. PLEASE, REENABLE THEM
+    "TRY301", # Raise within try
+    "TRY002", # Create your own exception instead of using Exception
+    "E501",   # Line too long
+    "W291",   # Trailing whitespace (due to the fact we need to rerun update-cassettes without real change done)
+    "W293",   # Blank line contains whitespace (due to the fact we need to rerun update-cassettes without real change done),
+    "RUF001", # Checks for ambiguous Unicode characters in strings.
+]
+[lint.per-file-ignores]
+"**/tests/*" = [
+    "S",      # ignore bandit security issues in tests
+    "B018",   # ignore useless expressions in tests
+    "PT012",  # ignore complex with pytest.raises clauses
+    "RUF012", # ignore mutable class attributes ClassVar typehint requirement
+    "ANN001", # Missing type annotation for function argument
+    "ANN002", # Missing type annotation for *args
+    "ANN003", # Missing type annotation for **kwargs
+    "PGH003", # Use specific rule codes when ignoring type issues
+    "B008",   # Do not perform function call in argument defaults
+    "N",      # Ignore pep8 naming in tests
+]
+"tests/conftest.py" = [
+    "E402",   # env vars must be set before the app is imported
+]
+
+[format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = true

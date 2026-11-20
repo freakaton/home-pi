@@ -18,8 +18,8 @@ Run from `harvester_api/` before opening a PR:
 
 ```
 uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run pytest
+uv run pyright
+uv run coverage run -m pytest && uv run coverage report
 ```
 
 From the repo root, `docker compose config -q` must pass and `docker compose build` must succeed.
