@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from ...domain.media import MediaType
+from harvester_api.domain.media import MediaType
 
 
 class GrabRequest(BaseModel):

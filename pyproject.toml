@@ -42,11 +42,28 @@ ignore = [
     "D203",   # blank line before class docstring: contradicts D211
     "D213",   # multi-line docstring summary on the second line: contradicts D212
     "COM812", # missing trailing comma: conflicts with the formatter
+    "TRY003", # long message outside the exception class: built-in exceptions with a message are fine
+    "EM101",  # string literal in exception: same reason as TRY003
+    "EM102",  # f-string in exception: same reason as TRY003
+    "S608",   # SQL built from strings: queries only interpolate constant fragments, values are bound
 ]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "parents"  # allow `from .x import y`, not `from ..x import y`
 
 [tool.ruff.lint.per-file-ignores]
 "harvester_api/tests/**" = [
     "S101",   # use of assert: pytest tests are built on assert
+]
+"harvester_api/src/harvester_api/web/i18n/locales/*.py" = [
+    "E501",   # line too long: UI strings stay on one line
+    "RUF001", # ambiguous unicode: typographic quotes are intended
+]
+"scripts/*.py" = [
+    "T201",   # print: these are command-line scripts
+]
+".claude/skills/*/scripts/*.py" = [
+    "T201",   # print: these are command-line scripts
 ]
 "harvester_api/tests/conftest.py" = [
     "E402",   # import not at top of file: env vars must be set before the app is imported

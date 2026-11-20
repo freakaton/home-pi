@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
-from ...web.nav import TOOLS
-from ...web.templating import base_context, templates
+from harvester_api.web.nav import TOOLS
+from harvester_api.web.templating import base_context, templates
 
 router = APIRouter()
 

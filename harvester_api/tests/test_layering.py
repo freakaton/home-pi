@@ -3,7 +3,8 @@ import pathlib
 
 import pytest
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent / "src" / "harvester_api"
+PACKAGE = "harvester_api"
+ROOT = pathlib.Path(__file__).resolve().parent.parent / "src" / PACKAGE
 
 FORBIDDEN = {
     "domain": ("integrations", "features", "web", "deps", "settings"),
@@ -13,18 +14,15 @@ FORBIDDEN = {
 
 
 def _imported_roots(path: pathlib.Path) -> set[str]:
-    tree = ast.parse(path.read_text())
-    depth = len(path.relative_to(ROOT).parts) - 1
     roots: set[str] = set()
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.ImportFrom) or node.level == 0:
-            continue
-        if node.level != depth + 1:
-            continue
-        if node.module:
-            roots.add(node.module.split(".")[0])
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            modules = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            modules = [f"{node.module}.{alias.name}" for alias in node.names]
         else:
-            roots.update(alias.name for alias in node.names)
+            continue
+        roots.update(module.split(".")[1] for module in modules if module.startswith(f"{PACKAGE}."))
     return roots
 
 

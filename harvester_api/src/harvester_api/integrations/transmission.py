@@ -1,6 +1,8 @@
+from http import HTTPStatus
+
 import httpx
 
-from ..settings import settings
+from harvester_api.settings import settings
 
 SESSION_HEADER = "X-Transmission-Session-Id"
 
@@ -29,7 +31,7 @@ class TransmissionClient:
                 headers=headers,
                 timeout=30.0,
             )
-            if resp.status_code == 409:
+            if resp.status_code == HTTPStatus.CONFLICT:
                 self._session_id = resp.headers.get(SESSION_HEADER)
                 if not self._session_id:
                     raise RuntimeError("transmission 409 without session id header")

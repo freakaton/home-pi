@@ -1,7 +1,9 @@
 import pathlib
 import re
+from http import HTTPStatus
 
 import pytest
+from fastapi.testclient import TestClient
 
 PACKAGE = pathlib.Path(__file__).resolve().parent.parent / "src" / "harvester_api"
 TEMPLATES = PACKAGE / "templates"
@@ -27,12 +29,12 @@ def test_referenced_static_asset_exists(template: str, asset: str) -> None:
     assert (STATIC / asset).is_file(), f"{template} references missing /static/{asset}"
 
 
-def test_extracted_assets_are_served(client) -> None:
+def test_extracted_assets_are_served(client: TestClient) -> None:
     for asset in ("css/stream.css", "css/health.css"):
-        assert client.get(f"/static/{asset}").status_code == 200
+        assert client.get(f"/static/{asset}").status_code == HTTPStatus.OK
 
 
-def test_stylesheets_and_scripts_carry_a_content_version(client) -> None:
+def test_stylesheets_and_scripts_carry_a_content_version(client: TestClient) -> None:
     page = client.get("/media").text
     for asset in ("base.css", "css/stream.css"):
         assert re.search(rf'"/static/{re.escape(asset)}\?v=[0-9a-f]{{10}}"', page), asset

@@ -7,11 +7,12 @@ from typing import Any
 
 from fastapi.templating import Jinja2Templates
 
-from ..settings import settings
-from ..web.i18n import DEFAULT_LANG, Lang, translator
+from harvester_api.settings import settings
+from harvester_api.web.i18n import DEFAULT_LANG, Lang, translator
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+CENT = 0.01
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
@@ -43,7 +44,7 @@ def compact_number(value: int) -> str:
 
 
 def approx_usd(value: float) -> str:
-    return "< $0.01" if 0 < value < 0.01 else f"${value:.2f}"
+    return f"< ${CENT}" if 0 < value < CENT else f"${value:.2f}"
 
 
 templates.env.globals["static_url"] = static_url
@@ -60,7 +61,7 @@ class TemplateContext:
     section: str | None
     t: Callable[[str], str]
 
-    def merge(self, **extra: Any) -> dict[str, Any]:
+    def merge(self, **extra: object) -> dict[str, Any]:
         return {f.name: getattr(self, f.name) for f in fields(self)} | extra
 
 
