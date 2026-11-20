@@ -26,11 +26,10 @@ services:
         target: /config
     ports:
       - "127.0.0.1:9696:9696"
-    depends_on:
-      - flaresolverr
 
   flaresolverr:
     <<: *egress-dns
+    profiles: [flaresolverr]
     image: ghcr.io/flaresolverr/flaresolverr:latest
     container_name: flaresolverr
     restart: unless-stopped
@@ -64,6 +63,7 @@ services:
 
   jellyfin:
     <<: *egress-dns
+    profiles: [jellyfin]
     image: lscr.io/linuxserver/jellyfin:latest
     container_name: jellyfin
     restart: unless-stopped
@@ -95,6 +95,7 @@ services:
       - TZ=${TZ}
       - PROWLARR_API_KEY=${PROWLARR_API_KEY}
       - JELLYFIN_API_KEY=${JELLYFIN_API_KEY:-}
+      - COMPOSE_PROFILES=${COMPOSE_PROFILES:-}
       - DATA_DIR=/data
     volumes:
       - type: bind
@@ -103,7 +104,6 @@ services:
     depends_on:
       - prowlarr
       - transmission
-      - jellyfin
 
   caddy:
     image: caddy:2-alpine

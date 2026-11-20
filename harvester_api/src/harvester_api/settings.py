@@ -19,5 +19,10 @@ class Settings(BaseSettings):
 
     data_dir: str = "/data"
 
+    compose_profiles: str = ""
+
+    def profile_enabled(self, profile: str) -> bool:
+        return profile in {name.strip() for name in self.compose_profiles.split(",")}
+
 
 settings = Settings()  # type: ignore[call-arg]

@@ -12,15 +12,21 @@ Only download content you have the right to.
 
 ## Stack
 
-One `docker-compose.yml`:
+One `docker-compose.yml`. The core always runs:
 
 - **caddy**: the single entry point on port 80, no app-level auth. Keep it on your LAN.
 - **harvester-api**: FastAPI + Pydantic + Jinja/HTMX
 - **prowlarr**: `lscr.io/linuxserver/prowlarr`, where you add your own indexers
-- **flaresolverr**: `ghcr.io/flaresolverr/flaresolverr`, for Prowlarr indexers that sit behind a
-  Cloudflare challenge (tag them `flaresolverr` in Prowlarr)
 - **transmission**: `lscr.io/linuxserver/transmission`
-- **jellyfin**: `lscr.io/linuxserver/jellyfin`
+
+The rest is opt-in. List what you want in `COMPOSE_PROFILES` in `.env`, e.g.
+`COMPOSE_PROFILES=jellyfin,doctor`; the app hides what is off.
+
+| Profile | Adds |
+| --- | --- |
+| `jellyfin` | **jellyfin** (`lscr.io/linuxserver/jellyfin`) and the library rescan button |
+| `doctor` | the Library Doctor page; the worker itself is set up on the host, see below |
+| `flaresolverr` | **flaresolverr** (`ghcr.io/flaresolverr/flaresolverr`), for Prowlarr indexers behind a Cloudflare challenge (tag them `flaresolverr` in Prowlarr) |
 
 Search goes through the Prowlarr API and streams back over SSE, so a slow indexer can't block the
 page. Grabs go to Transmission RPC with the download directory picked from the Movie / TV toggle.
@@ -35,14 +41,14 @@ Today the compose file expects the library at `/mnt/external_ssd/{Movies,TV_Show
 in `/mnt/external_ssd/.media-harvester`, and uid/gid 1000. Configurable paths are next.
 
 1. Install Docker and clone this repo to `/opt/media-harvester`.
-2. `cp .env.example .env` and set `TZ`.
+2. `cp .env.example .env`, set `TZ` and pick the optional parts in `COMPOSE_PROFILES`.
 3. `docker compose up -d --build`, then `./bootstrap.sh` to put Prowlarr under `/prowlarr`.
 4. Open Prowlarr at `http://<host>/prowlarr/`, copy its API key into `.env` as `PROWLARR_API_KEY`,
    add your indexers, then `docker compose up -d`.
-5. Optional: create a Jellyfin API key, set `JELLYFIN_API_KEY`, and add the two libraries. To
+5. With `jellyfin` on: create a Jellyfin API key, set `JELLYFIN_API_KEY`, and add the two libraries. To
    rescan Jellyfin and queue the doctor after each download, point Transmission's
    `script-torrent-done-filename` at `/scripts/torrent-done.sh`.
-6. Optional: `sudo deploy/install-media-doctor.sh` for the library doctor.
+6. With `doctor` on: `sudo deploy/install-media-doctor.sh` for the library doctor.
 
 ## Contributing
 

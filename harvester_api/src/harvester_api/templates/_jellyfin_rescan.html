@@ -1,3 +1,4 @@
+{% if jellyfin %}
 <button type="button" class="rescan" id="jf-rescan"
         data-idle="{{ t('jellyfin.rescan') }}"
         data-busy="{{ t('jellyfin.rescanning') }}"
@@ -48,3 +49,4 @@
     });
   })();
 </script>
+{% endif %}

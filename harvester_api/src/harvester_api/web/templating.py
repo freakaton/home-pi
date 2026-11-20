@@ -60,6 +60,7 @@ class TemplateContext:
     brand: str
     section: str | None
     t: Callable[[str], str]
+    jellyfin: bool
 
     def merge(self, **extra: object) -> dict[str, Any]:
         return {f.name: getattr(self, f.name) for f in fields(self)} | extra
@@ -72,4 +73,5 @@ def base_context(section_key: str | None = None) -> TemplateContext:
         brand=settings.brand,
         section=t(section_key) if section_key else None,
         t=t,
+        jellyfin=settings.profile_enabled("jellyfin"),
     )
