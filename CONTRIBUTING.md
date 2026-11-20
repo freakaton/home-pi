@@ -72,6 +72,10 @@ films.
   changes such as refactoring, tests or CI need no line.
 - **One topic per PR.** Small PRs get reviewed sooner.
 
+Nobody pushes to `main` directly, the maintainer included: every change lands through a pull
+request. Only the maintainer (@freakaton) can approve pull requests; [CODEOWNERS](.github/CODEOWNERS)
+makes their review required, and approvals from anyone else don't count.
+
 Pull requests are squash-merged, so the branch history doesn't matter: commit however you like.
 
 Issues stay open after their PR merges and are closed when the change ships in a release.
