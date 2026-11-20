@@ -60,5 +60,7 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: Output of `docker compose logs harvester-api` (or the service involved) around the time it happened. Remove API keys first.
+      description: >-
+        Output of `docker compose logs harvester-api` (or the service involved) around the time it happened.
+        Remove API keys first.
       render: shell
