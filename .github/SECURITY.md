@@ -27,4 +27,4 @@ UI) and Transmission's peer port are published to the network. These count as vu
 - API keys or tokens leaking into logs, pages or the repository
 
 Someone on your own LAN being able to use the app without a password is expected behaviour, not a
-vulnerability.
+vulnerability. So is anyone reaching it after you forward `HTTP_PORT` to the internet yourself.
