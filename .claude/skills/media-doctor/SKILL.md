@@ -146,9 +146,9 @@ muxing, sync corrections, flag and tag fixes, renames and moves, restructuring a
 item Jellyfin could not identify, extras folders, junk (`._*`, `.DS_Store`) — just do and report.
 
 **Identity is yours to decide.** When the title is not obvious, gather the evidence (file and
-folder names, the `title` tag, runtime, audio and subtitle languages, episode count, the TMDB
-search in `references/naming.md`), pick the best match, rename and match it, and say how sure you
-are: `high` when the file or the owner's note names it outright, `medium` when the evidence agrees
+folder names, the `title` tag, runtime, audio and subtitle languages, episode count, the Jellyfin
+title lookup in `references/naming.md`), pick the best match, rename and match it, and say how sure
+you are: `high` when the file or the owner's note names it outright, `medium` when the evidence agrees
 but something is missing, `low` for a best guess. Jellyfin matching the name you chose proves
 nothing; it only found what you searched for. Put the reason for any doubt in the
 report's warnings. Leave the name alone only when nothing plausible comes up at all.
