@@ -3,13 +3,13 @@ import tempfile
 from collections.abc import Callable, Iterator
 from typing import Literal
 
-os.environ.setdefault("PROWLARR_API_KEY", "test-prowlarr")
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="harvester-test-data-"))
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from harvester_api import app as app_module
 from harvester_api.app import app
 from harvester_api.integrations.jellyfin import JellyfinClient
 from harvester_api.integrations.prowlarr import ProwlarrClient
@@ -26,10 +26,16 @@ CLIENTS: dict[Service, type[ProwlarrClient | TransmissionClient | JellyfinClient
 }
 
 
+async def no_setup(*_: object) -> None:
+    return None
+
+
 @pytest.fixture(scope="session")
 def client() -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
-        yield test_client
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(app_module, "run_setup", no_setup)
+        with TestClient(app) as test_client:
+            yield test_client
 
 
 @pytest.fixture

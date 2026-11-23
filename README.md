@@ -47,18 +47,21 @@ Out of the box the library is `./media/{Movies,TV_Shows}` and service state is `
 `MEDIA_ROOT` and `DATA_ROOT` to put them elsewhere, such as an external drive.
 
 1. Install Docker and clone this repo.
-2. `cp .env.example .env`, then set `TZ`, `PUID`/`PGID` if your user is not 1000, and your
-   languages (`AUDIO_LANGUAGES`, `SUBTITLE_LANGUAGES`, `LANGUAGE_MODE`, `METADATA_LANGUAGE`).
+2. `cp .env.example .env`, then set `TZ`, `JELLYFIN_ADMIN_PASSWORD`, `PUID`/`PGID` if your user is
+   not 1000, and your languages (`AUDIO_LANGUAGES`, `SUBTITLE_LANGUAGES`, `LANGUAGE_MODE`,
+   `METADATA_LANGUAGE`).
 3. Create the folders as that user: `mkdir -p media/Movies media/TV_Shows data/data` (or the same
    under your `MEDIA_ROOT` and `DATA_ROOT`).
-4. `docker compose up -d --build`, then `./bootstrap.sh` to put Prowlarr under `/prowlarr`.
-5. Open Prowlarr at `http://<host>/prowlarr/`, copy its API key into `.env` as `PROWLARR_API_KEY`,
-   add your indexers, then `docker compose up -d`.
-6. Optional: create a Jellyfin API key, set `JELLYFIN_API_KEY`, and add the two libraries. To
-   rescan Jellyfin and queue the doctor after each download, point Transmission's
-   `script-torrent-done-filename` at `/scripts/torrent-done.sh`.
-7. Optional: `DOCTOR_AUTH` with its credential in `.env` for the library doctor's AI mode, then
+4. `docker compose up -d --build`. On first start the app connects Prowlarr, Transmission and
+   Jellyfin itself: no keys to copy, and Jellyfin already has its Movies and TV Shows libraries.
+5. Open Prowlarr at `http://<host>/prowlarr/` and add your indexers. Sign in to Jellyfin at
+   `http://<host>/jellyfin/` with `JELLYFIN_ADMIN_USER` and `JELLYFIN_ADMIN_PASSWORD`.
+6. Optional: `DOCTOR_AUTH` with its credential in `.env` for the library doctor's AI mode, then
    `docker compose up -d`.
+
+The generated API keys live in `DATA_ROOT/data/keys`. Prowlarr skips its login for local addresses,
+so anyone on your network can read its key from the Prowlarr page; that fits the trusted-LAN stance
+above.
 
 ### Forcing public DNS
 

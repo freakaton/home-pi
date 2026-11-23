@@ -247,8 +247,8 @@ Fix jobs run with permission prompts off, so the limits come from the container:
 - Its root filesystem is read-only. It can write only to the library (`/media`), the app's data
   folder (`/data`, which holds `media-doctor/` and Claude Code's home in `media-doctor/home`) and a
   `/tmp` in memory. It cannot edit the scripts, the skill or the hook.
-- It gets only the `.env` values it uses: the Jellyfin key, the Claude token and the
-  `MEDIA_DOCTOR_*` settings.
+- It gets only the `.env` values it uses: the Claude token and the `MEDIA_DOCTOR_*` settings. It
+  reads the Jellyfin key the app generated from `/data/keys`, which also holds the Prowlarr key.
 - The endpoint accepts only a top-level entry of `Movies` or `TV_Shows`; the button additionally
   requires the path to be in the latest check. The worker checks the shape again and that the path
   exists.

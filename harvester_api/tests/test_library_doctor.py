@@ -621,7 +621,7 @@ def test_a_job_still_running_has_no_duration_yet() -> None:
 
 @pytest.mark.parametrize(("auth", "expected"), [("off", False), ("subscription", True), ("api_key", True)])
 def test_any_credential_turns_the_ai_doctor_on(auth: str, expected: bool) -> None:  # noqa: FBT001
-    assert Settings(prowlarr_api_key="key", doctor_auth=auth).doctor_ai is expected  # pyright: ignore[reportArgumentType]
+    assert Settings(doctor_auth=auth).doctor_ai is expected  # pyright: ignore[reportArgumentType]
 
 
 @pytest.mark.parametrize(("auth", "note"), [("subscription", "nothing is billed"), ("api_key", "billed to it")])

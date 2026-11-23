@@ -14,8 +14,14 @@ services:
       - PUID=${PUID:-1000}
       - PGID=${PGID:-1000}
       - TZ=${TZ:-Etc/UTC}
+      - PROWLARR__AUTH__METHOD=External
+      - PROWLARR__AUTH__REQUIRED=DisabledForLocalAddresses
+      - PROWLARR__SERVER__URLBASE=/prowlarr
+    entrypoint: ["/bin/sh", "/home-pi/entrypoint.sh"]
     volumes:
       - ${DATA_ROOT:-./data}/config/prowlarr:/config
+      - ${DATA_ROOT:-./data}/data/keys:/keys
+      - ./scripts/prowlarr-entrypoint.sh:/home-pi/entrypoint.sh:ro
     ports:
       - "127.0.0.1:9696:9696"
     depends_on:
@@ -55,8 +61,10 @@ services:
       - PUID=${PUID:-1000}
       - PGID=${PGID:-1000}
       - TZ=${TZ:-Etc/UTC}
+    entrypoint: ["/bin/sh", "/home-pi/entrypoint.sh"]
     volumes:
       - ${DATA_ROOT:-./data}/config/jellyfin:/config
+      - ./scripts/jellyfin-entrypoint.sh:/home-pi/entrypoint.sh:ro
       - ${MEDIA_ROOT:-./media}:/media:rslave
     ports:
       - "127.0.0.1:8096:8096"
@@ -73,8 +81,8 @@ services:
       - TZ=${TZ:-Etc/UTC}
       - BRAND=${BRAND:-Home Pi}
       - UI_LANGUAGE=${UI_LANGUAGE:-en}
-      - PROWLARR_API_KEY=${PROWLARR_API_KEY}
-      - JELLYFIN_API_KEY=${JELLYFIN_API_KEY:-}
+      - JELLYFIN_ADMIN_USER=${JELLYFIN_ADMIN_USER:-admin}
+      - JELLYFIN_ADMIN_PASSWORD=${JELLYFIN_ADMIN_PASSWORD:-change-me}
       - DOCTOR_AUTH=${DOCTOR_AUTH:-off}
       - AUDIO_LANGUAGES=${AUDIO_LANGUAGES:-eng}
       - SUBTITLE_LANGUAGES=${SUBTITLE_LANGUAGES:-eng}
@@ -108,7 +116,6 @@ services:
       - no-new-privileges:true
     environment:
       - TZ=${TZ:-Etc/UTC}
-      - JELLYFIN_API_KEY=${JELLYFIN_API_KEY:-}
       - DOCTOR_AUTH=${DOCTOR_AUTH:-off}
       - CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}

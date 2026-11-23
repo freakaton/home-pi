@@ -59,6 +59,7 @@ MOVIES = LIBRARY_ROOT / "Movies"
 SHOWS = LIBRARY_ROOT / "TV_Shows"
 CONTAINER_MEDIA_ROOT = Path("/media")
 JELLYFIN_URL = stack_value("JELLYFIN_URL") or "http://jellyfin:8096/jellyfin"
+JELLYFIN_KEY_FILE = Path(stack_value("DATA_DIR") or "/data") / "keys" / "jellyfin-api-key"
 TRANSMISSION_RPC = stack_value("TRANSMISSION_URL") or "http://transmission:9091/transmission/rpc"
 SESSION_HEADER = "X-Transmission-Session-Id"
 LOOSE_NAMES_SHOWN = 3
@@ -434,6 +435,12 @@ def on_host(container_path: Path) -> Path:
     return LIBRARY_ROOT / container_path.relative_to(CONTAINER_MEDIA_ROOT)
 
 
+def jellyfin_key() -> str:
+    if key := stack_value("JELLYFIN_API_KEY"):
+        return key
+    return JELLYFIN_KEY_FILE.read_text().strip() if JELLYFIN_KEY_FILE.exists() else ""
+
+
 def fetch_jellyfin() -> list[JellyfinEntry]:
     query = urllib.parse.urlencode(
         {
@@ -444,7 +451,7 @@ def fetch_jellyfin() -> list[JellyfinEntry]:
     )
     request = urllib.request.Request(  # noqa: S310
         f"{JELLYFIN_URL}/Items?{query}",
-        headers={"Authorization": f'MediaBrowser Token="{stack_value("JELLYFIN_API_KEY")}"'},
+        headers={"Authorization": f'MediaBrowser Token="{jellyfin_key()}"'},
     )
     with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310
         raw_items = json.load(response).get("Items", [])

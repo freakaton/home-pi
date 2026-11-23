@@ -5,6 +5,15 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
 
 ## [Unreleased]
 
+### Added
+
+- The stack connects itself on first start: Prowlarr gets a generated API key and opens under `/prowlarr`
+  without a login dialog, Transmission runs `torrent-done.sh` after each download, and Jellyfin finishes
+  its first-run wizard, gets Movies and TV Shows libraries, serves under `/jellyfin` and hands the app an
+  API key. The keys live in `DATA_ROOT/data/keys`. Every start re-checks this and changes nothing already set.
+- `JELLYFIN_ADMIN_USER` and `JELLYFIN_ADMIN_PASSWORD` in `.env` name the Jellyfin admin the first start
+  creates (default `admin` / `change-me`).
+
 ### Changed
 
 - Every Docker image is pinned to an exact version and digest, so `docker compose pull` gives the same stack
@@ -47,6 +56,8 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
 
 - The nightly library check and `MEDIA_DOCTOR_AUDIT_AT`. The doctor runs on its own only after a
   download; a full check runs from "Check the library now".
+- `bootstrap.sh`, and `PROWLARR_API_KEY` and `JELLYFIN_API_KEY` in `.env`: nothing needs copying any more.
+- Transmission's separate incomplete folder is turned off; downloads go straight to `Movies` or `TV_Shows`.
 
 ### Migration
 
@@ -94,3 +105,7 @@ LANGUAGE_MODE=dub
 METADATA_LANGUAGE=ru
 METADATA_COUNTRY=RU
 ```
+
+For an existing Jellyfin, set `JELLYFIN_ADMIN_USER` and `JELLYFIN_ADMIN_PASSWORD` to its admin
+account so the app can make its own key, then drop `PROWLARR_API_KEY` and `JELLYFIN_API_KEY` from
+`.env` and run `docker compose up -d`. Prowlarr switches to the generated key.

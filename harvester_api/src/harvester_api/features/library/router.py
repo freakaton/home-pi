@@ -16,7 +16,7 @@ NOTE_LENGTH = 500
 @router.post("/rescan", response_class=JSONResponse)
 async def library_rescan(jellyfin: deps.Jellyfin) -> JSONResponse:
     if not jellyfin.configured:
-        raise HTTPException(status_code=503, detail="no JELLYFIN_API_KEY configured")
+        raise HTTPException(status_code=503, detail="jellyfin is not set up yet")
     try:
         await jellyfin.apply_metadata_language()
         await jellyfin.refresh_library()

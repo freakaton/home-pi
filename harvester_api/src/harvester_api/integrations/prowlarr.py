@@ -2,6 +2,7 @@ from typing import Any
 
 import httpx
 
+from harvester_api import keys
 from harvester_api.domain.torrents import Indexer, IndexerStatus, SearchResult
 from harvester_api.settings import settings
 
@@ -17,7 +18,10 @@ def _site_url(row: dict[str, Any]) -> str | None:
 class ProwlarrClient:
     def __init__(self, client: httpx.AsyncClient) -> None:
         self._client = client
-        self._headers = {"X-Api-Key": settings.prowlarr_api_key}
+
+    @property
+    def _headers(self) -> dict[str, str]:
+        return {"X-Api-Key": keys.read_key(keys.PROWLARR)}
 
     async def list_indexers(self) -> list[Indexer]:
         resp = await self._client.get(
