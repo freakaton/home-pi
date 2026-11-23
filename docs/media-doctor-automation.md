@@ -79,10 +79,10 @@ listening, reading, measuring or looking up a title is left to the AI doctor.
 | junk (`._*`, `.DS_Store`) | deleted while the item is fixed | the same |
 | `sidecar-subs`, `sidecar-audio` | needs AI | muxed in after a language, charset and sync check |
 | `untagged-audio`, `untagged-subs` | needs AI | language found by listening or reading |
-| `dvd-structure`, `bluray-structure` | needs AI | converted to one MKV; an episode disc is split and numbered by TMDB's runtimes |
+| `dvd-structure`, `bluray-structure` | needs AI | converted to one MKV; an episode disc is split in disc order and its numbering checked against Jellyfin's episode list |
 | `disc-image` | needs AI | left with a warning: mounting needs root. Converted once the doctor runs in its own container (#12) |
-| `episode-unparsed` | needs AI | renumbered by TMDB's episode list; specials go to `Season 00` |
-| `jellyfin-unmatched`, `series-split`, `series-empty`, `misplaced` marked `review` | shown as a problem, needs AI | the title is worked out from names, tags, runtime, languages and TMDB, renamed and matched, with a confidence |
+| `episode-unparsed` | needs AI | renumbered and checked against the episodes Jellyfin knows; specials go to `Season 00` |
+| `jellyfin-unmatched`, `series-split`, `series-empty`, `misplaced` marked `review` | shown as a problem, needs AI | the title is worked out from names, tags, runtime, languages and a Jellyfin title lookup, renamed and matched, with a confidence |
 | `jellyfin-missing` | shown, nothing to do | rescan; on an old item, the reason Jellyfin skips it is fixed |
 | `video-codec` (AV1, Hi10P, anything unusual) | shown as a warning | the same: never re-encoded |
 | `unreadable`, `no-audio` | needs AI | diagnosed; the cause goes in the report |
