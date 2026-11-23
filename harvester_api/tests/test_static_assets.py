@@ -38,3 +38,9 @@ def test_stylesheets_and_scripts_carry_a_content_version(client: TestClient) -> 
     page = client.get("/media").text
     for asset in ("base.css", "css/stream.css"):
         assert re.search(rf'"/static/{re.escape(asset)}\?v=[0-9a-f]{{10}}"', page), asset
+
+
+@pytest.mark.parametrize("clipart", sorted(path.name for path in (STATIC / "clipart").glob("*.svg")))
+def test_clipart_carries_no_author_file_paths(clipart: str) -> None:
+    text = (STATIC / "clipart" / clipart).read_text()
+    assert not re.search(r"sodipodi:docbase|inkscape:export-filename", text)

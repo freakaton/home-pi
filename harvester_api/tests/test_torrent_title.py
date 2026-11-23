@@ -6,8 +6,8 @@ from harvester_api.features.search.torrent_title import parse_torrent_title
 @pytest.mark.parametrize(
     ("title", "expected"),
     [
-        ("Dune 2021 2160p UHD BluRay", "2160p"),
-        ("Arrival.2016.1080p.WEB-DL", "1080p"),
+        ("Metropolis 1927 2160p UHD BluRay", "2160p"),
+        ("The.General.1926.1080p.WEB-DL", "1080p"),
         ("Some.Show.S01E01.720p", "720p"),
         ("Old.Movie.576i.PAL", "480p"),
         ("Classic.1968.DVDRip.XviD", "SD"),

@@ -22,7 +22,7 @@ REPORT_SCHEMA = SCRIPTS / "media-doctor-report.schema.json"
 MOVIES = "/media/Movies"
 SHOWS = "/media/TV_Shows"
 LOOSE_AUDIO = f"{MOVIES}/His Girl Friday"
-WRONG_DEFAULT = f"{MOVIES}/perfect_blue.mkv"
+WRONG_DEFAULT = f"{MOVIES}/the_general.mkv"
 OLD_CODEC = f"{MOVIES}/Old.Codec.avi"
 STRANGE_CODEC = f"{MOVIES}/Strange.Codec.mkv"
 STILL_DOWNLOADING = f"{MOVIES}/Half.A.Film.2024"
@@ -33,9 +33,9 @@ AUDIT = Audit(
     items=[
         AuditItem(path=f"{SHOWS}/Sherlock Holmes (1954)", kind="show", videos=30),
         AuditItem(
-            path=f"{SHOWS}/Elfen Lied",
+            path=f"{SHOWS}/Les Vampires (1915)",
             kind="show",
-            videos=14,
+            videos=10,
             findings=[Finding(code="junk", severity="info", detail="1 leftover file(s)")],
         ),
         AuditItem(
@@ -84,8 +84,8 @@ REPORT = Report(
     was=["Two audio tracks sat next to the film."],
     did=["Muxed 2 tracks into the file."],
     checked=["The audit is clean."],
-    warnings=["Two films share this name; picked the 2006 one by its runtime."],
-    torrents_dropped=["Stranger.Than.Fiction.2006"],
+    warnings=["The folder had no year; picked the 1940 film by its runtime."],
+    torrents_dropped=["His.Girl.Friday.1940.1080p"],
 )
 
 CLAUDE_OUTPUT = {
@@ -172,7 +172,7 @@ def waiting() -> list[Job]:
     [
         f"{MOVIES}/His Girl Friday",
         f"{MOVIES}/Noch.zhivykh.mertvetsov.1968.BDRip.AVC.mkv",
-        f"{SHOWS}/Клиника (2001)",
+        f"{SHOWS}/Вампиры (1915)",
     ],
 )
 def test_a_top_level_library_entry_is_an_item(path: str) -> None:
@@ -351,9 +351,9 @@ def test_the_report_claude_is_asked_for_is_the_report_the_page_reads() -> None:
 
 
 def test_a_note_from_the_page_reaches_the_worker_with_the_job(client: TestClient, audited: Path) -> None:
-    client.post("/library/doctor", data={"path": LOOSE_AUDIO, "note": "  the 2006 film,\n theatrical cut "})
+    client.post("/library/doctor", data={"path": LOOSE_AUDIO, "note": "  the 1940 film,\n theatrical cut "})
     claimed = json.loads(worker(audited, "claim"))
-    assert (claimed["path"], claimed["note"]) == (LOOSE_AUDIO, "the 2006 film, theatrical cut")
+    assert (claimed["path"], claimed["note"]) == (LOOSE_AUDIO, "the 1940 film, theatrical cut")
 
 
 @pytest.mark.usefixtures("audited")
@@ -391,7 +391,7 @@ def test_health_page_lists_flagged_items_worst_first_in_one_list(client: TestCli
         page.index('class="item is-fix"'),
         page.index("His Girl Friday"),
         page.index('class="item is-review"'),
-        page.index("perfect_blue.mkv"),
+        page.index("the_general.mkv"),
     ]
     assert listed == sorted(listed)
     assert page.count('class="items"') == 1
@@ -405,7 +405,7 @@ def test_health_page_lists_flagged_items_worst_first_in_one_list(client: TestCli
 def test_notes_that_need_no_action_stay_off_the_page(client: TestClient) -> None:
     page = client.get("/library/health/panel").text
     assert "Old.Codec.avi" not in page
-    assert "Elfen Lied" not in page
+    assert "Les Vampires (1915)" not in page
     assert "junk" not in page
     assert "<b>3</b> fine" in page
 
@@ -428,7 +428,7 @@ def test_only_items_the_doctor_may_touch_get_a_fix_button(client: TestClient) ->
     assert f'data-fix="{LOOSE_AUDIO}"' in page
     assert f'data-fix="{WRONG_DEFAULT}"' in page
     assert f'data-fix="{STILL_DOWNLOADING}"' not in page
-    assert f'data-fix="{SHOWS}/Elfen Lied"' not in page
+    assert f'data-fix="{SHOWS}/Les Vampires (1915)"' not in page
 
 
 @pytest.mark.usefixtures("audited")
@@ -486,7 +486,7 @@ def test_a_guessed_title_is_flagged_and_takes_a_correction(client: TestClient, a
     assert '<span class="sev is-review">warning</span>' in history
     card = page[page.index('class="item is-fix"') :]
     assert "Best guess: His Girl Friday (1940). Check the title." in card
-    assert "<li>Two films share this name; picked the 2006 one by its runtime.</li>" in card
+    assert "<li>The folder had no year; picked the 1940 film by its runtime.</li>" in card
     assert f'<form class="hint" data-hint="{LOOSE_AUDIO}">' in card
     assert f'data-fix="{LOOSE_AUDIO}"' not in card
 
@@ -524,9 +524,9 @@ def test_a_guessed_title_that_left_the_list_can_still_be_corrected(client: TestC
     assert f'<form class="hint" data-hint="{new_path}">' in history
     refused = client.post("/library/doctor", data={"path": new_path})
     assert refused.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-    client.post("/library/doctor", data={"path": new_path, "note": "It is the 2006 film with Will Ferrell."})
+    client.post("/library/doctor", data={"path": new_path, "note": "It is the 1940 film, not a remake."})
     [job] = waiting()
-    assert (job.path, job.note) == (new_path, "It is the 2006 film with Will Ferrell.")
+    assert (job.path, job.note) == (new_path, "It is the 1940 film, not a remake.")
 
 
 @pytest.mark.parametrize("ai", [True, False])
@@ -544,7 +544,7 @@ def test_a_card_with_only_a_codec_warning_left_promises_no_more_fixing(
     fixed.findings = [Finding(code="video-codec", severity="review", detail="10-bit h264 (Hi10P)")]
     save_audit(audited, left)
     page = client.get("/library/health/panel").text
-    card = page[page.index("perfect_blue.mkv", page.index('id="found"')) :].split('class="item ')[0]
+    card = page[page.index("the_general.mkv", page.index('id="found"')) :].split('class="item ')[0]
     assert "Last fix attempt" in card
     assert "Still listed after" not in card
     assert f'data-hint="{WRONG_DEFAULT}"' not in card
