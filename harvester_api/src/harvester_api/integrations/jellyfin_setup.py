@@ -88,7 +88,7 @@ class JellyfinSetupClient:
         resp.raise_for_status()
         return SignIn.model_validate(resp.json()).access_token
 
-    async def api_key(self, token: str) -> str:
+    async def find_or_create_api_key(self, token: str) -> str:
         if existing := await self._find_key(token):
             return existing
         await self._request("POST", "/Auth/Keys", token=token, params={"app": APP_NAME})

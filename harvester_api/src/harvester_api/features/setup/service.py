@@ -41,7 +41,7 @@ async def set_up_jellyfin(jellyfin: JellyfinSetupClient) -> None:
     key = keys.read_key(keys.JELLYFIN)
     if not key or not await jellyfin.key_works(key):
         token = await jellyfin.sign_in(settings.jellyfin_admin_user, settings.jellyfin_admin_password)
-        key = await jellyfin.api_key(token)
+        key = await jellyfin.find_or_create_api_key(token)
         keys.write_key(keys.JELLYFIN, key)
     present = await jellyfin.library_paths(key)
     for library in LIBRARIES:

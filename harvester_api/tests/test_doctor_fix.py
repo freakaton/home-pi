@@ -392,3 +392,12 @@ def test_the_worker_gets_a_report_the_health_page_can_read(tmp_path: Path) -> No
     report = Report.model_validate(json.loads(run.stdout)["structured_output"])
     assert (report.outcome, report.title) == ("partly_fixed", "Empty Folder")
     assert report.did == ["Deleted 1 leftover macOS or Samba file(s)."]
+
+
+def test_a_manual_audit_finds_the_jellyfin_key_the_app_stored(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    key_file = tmp_path / "jellyfin-api-key"
+    key_file.write_text("stored-key\n")
+    monkeypatch.delenv("JELLYFIN_API_KEY", raising=False)
+    monkeypatch.setattr(audit, "ENV_FILE", tmp_path / ".env")
+    monkeypatch.setattr(audit, "JELLYFIN_KEY_FILE", key_file)
+    assert audit.jellyfin_key() == "stored-key"

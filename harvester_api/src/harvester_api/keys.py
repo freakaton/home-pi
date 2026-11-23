@@ -18,5 +18,6 @@ def read_key(name: str) -> str:
 def write_key(name: str, value: str) -> None:
     path = _path(name)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(value)
+    path.touch(mode=0o640)
     path.chmod(0o640)
+    path.write_text(value)

@@ -32,7 +32,7 @@ needed. The Jellyfin URL and key are in the container's environment:
 
 ```bash
 JF=${JELLYFIN_URL:-http://jellyfin:8096/jellyfin}
-JK=$JELLYFIN_API_KEY
+JK=${JELLYFIN_API_KEY:-$(cat "${DATA_DIR:-/data}/keys/jellyfin-api-key")}
 JA="Authorization: MediaBrowser Token=\"$JK\""
 curl -s -X POST -H "$JA" -H 'Content-Type: application/json' "$JF/Items/RemoteSearch/Movie" \
   -d '{"SearchInfo":{"Name":"Night of the Living Dead","Year":1968}}' \
