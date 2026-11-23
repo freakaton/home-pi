@@ -27,11 +27,11 @@ TV_Shows/Show Name (Year)/extras/Opening.mkv                    not an episode
 - A season folder may keep its release name (`Parks.and.Recreation.S03.1080p…`); Jellyfin takes the
   season from the `SxxEyy` in the episode files. The top-level folder is the one that counts.
 
-Find the TMDB id with the key the stack already has (in the environment on an unattended run, in
-the stack's `.env` otherwise):
+Find the TMDB id with the key the stack already has (`TMDB_API_KEY` in the container's
+environment):
 
 ```bash
-KEY=${TMDB_API_KEY:-$(grep '^TMDB_API_KEY=' .env | cut -d= -f2)}   # from the repo root
+KEY=$TMDB_API_KEY
 curl -sG "https://api.themoviedb.org/3/search/movie" --data-urlencode "query=The Truman Show" \
   -d "year=1998" -d "api_key=$KEY" | jq -r '.results[:5][] | [.id, .title, .release_date] | @tsv'
 ```
@@ -91,8 +91,8 @@ In order of preference:
 3. **Set the identity through the API** when the path must not change:
 
    ```bash
-   JF=http://127.0.0.1:8096/jellyfin
-   JK=${JELLYFIN_API_KEY:-$(grep '^JELLYFIN_API_KEY=' .env | cut -d= -f2)}
+   JF=${JELLYFIN_URL:-http://jellyfin:8096/jellyfin}
+   JK=$JELLYFIN_API_KEY
    JA="Authorization: MediaBrowser Token=\"$JK\""
    curl -s -H "$JA" "$JF/Items?recursive=true&includeItemTypes=Movie,Series&fields=Path,ProviderIds" \
      | jq -r '.Items[] | [.Id, .Name, .ProviderIds.Tmdb, .Path] | @tsv' | grep -F "Shou.Trumana"
