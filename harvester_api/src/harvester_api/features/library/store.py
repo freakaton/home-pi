@@ -12,6 +12,7 @@ SCHEMA = (Path(__file__).parent / "schema.sql").read_text()
 BUSY_SECONDS = 30
 FINISHED = "status IN ('done', 'failed')"
 IN_HISTORY = f"{FINISHED} AND (kind = 'fix' OR status = 'failed')"
+NOT_CONFIGURED = 78
 TOKENS = "input_tokens + output_tokens + cache_read_tokens + cache_write_tokens"
 
 _ready: set[Path] = set()
@@ -98,8 +99,9 @@ def last_fixes(paths: list[str]) -> dict[str, Job]:
 def attempts(path: str, problems: str) -> list[JobStatus]:
     with _open() as db:
         rows = db.execute(
-            f"SELECT status FROM jobs WHERE kind = 'fix' AND {FINISHED} AND path = ? AND problems = ?",
-            (path, problems),
+            f"SELECT status FROM jobs WHERE kind = 'fix' AND {FINISHED} AND path = ? AND problems = ?"
+            " AND exit_code IS NOT ?",
+            (path, problems, NOT_CONFIGURED),
         )
         return [row["status"] for row in rows]
 

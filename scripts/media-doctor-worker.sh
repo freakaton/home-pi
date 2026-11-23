@@ -16,8 +16,30 @@ QUEUE="${REPO}/scripts/media-doctor-queue.py"
 REPORT_SCHEMA="${REPO}/scripts/media-doctor-report.schema.json"
 LIBRARY_ITEM='^/media/(Movies|TV_Shows)/[^/]+$'
 
-# An API key in the environment outranks the subscription token and bills per token.
-unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
+AUTH="${DOCTOR_AUTH:-off}"
+AUTH_ERROR=""
+# EX_CONFIG. The app does not count a job that ended with it as an attempt to fix the item.
+NOT_CONFIGURED=78
+
+# Claude Code takes an API key over the subscription token, so leave only the chosen credential.
+unset ANTHROPIC_AUTH_TOKEN
+case "${AUTH}" in
+off) unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY ;;
+subscription)
+	unset ANTHROPIC_API_KEY
+	[[ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]] ||
+		AUTH_ERROR="DOCTOR_AUTH=subscription but CLAUDE_CODE_OAUTH_TOKEN is empty in .env"
+	;;
+api_key)
+	unset CLAUDE_CODE_OAUTH_TOKEN
+	[[ -n "${ANTHROPIC_API_KEY:-}" ]] ||
+		AUTH_ERROR="DOCTOR_AUTH=api_key but ANTHROPIC_API_KEY is empty in .env"
+	;;
+*)
+	unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY
+	AUTH_ERROR="DOCTOR_AUTH must be off, subscription or api_key in .env, not '${AUTH}'"
+	;;
+esac
 
 log() {
 	echo "media-doctor: $*"
@@ -94,6 +116,10 @@ ai_fix() {
 run_fix() {
 	local id="$1" job="${ROOT}/running/$1.json" path source output="${ROOT}/running/$1.out"
 	local dropped="${ROOT}/running/$1.dropped" errors="${ROOT}/running/$1.err"
+	if [[ -n "${AUTH_ERROR}" ]]; then
+		finish "${id}" failed "${NOT_CONFIGURED}" "${AUTH_ERROR}"
+		return
+	fi
 	path="$(jq -r '.path' "${job}")"
 	source="$(jq -r '.source' "${job}")"
 	if [[ ! "${path}" =~ ${LIBRARY_ITEM} ]]; then
@@ -112,7 +138,7 @@ run_fix() {
 	fi
 
 	local exit_code=0 error="" status="done"
-	if [[ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]]; then
+	if [[ "${AUTH}" != off ]]; then
 		ai_fix "${job}" "${source}" "${output}" "${errors}"
 		exit_code=$?
 		if ((exit_code == 124 || exit_code == 137)); then
@@ -169,6 +195,7 @@ if ! flock -n 9; then
 	exit 0
 fi
 
+[[ -z "${AUTH_ERROR}" ]] || log "${AUTH_ERROR}; fix jobs will fail until it is set"
 queue fail-interrupted
 rm -f "${ROOT}"/running/*
 rm -f "${ROOT}/wake"

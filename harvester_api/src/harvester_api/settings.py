@@ -28,7 +28,7 @@ class Settings(BaseSettings):
 
     data_dir: str = "/data"
 
-    doctor_ai: bool = False
+    doctor_auth: Literal["off", "subscription", "api_key"] = "off"
 
     audio_languages: Annotated[list[str], NoDecode] = ["eng"]
     subtitle_languages: Annotated[list[str], NoDecode] = ["eng"]
@@ -42,10 +42,9 @@ class Settings(BaseSettings):
         codes = value.split(",") if isinstance(value, str) else value
         return [language(code).code for code in codes if code.strip()]
 
-    @field_validator("doctor_ai", mode="before")
-    @classmethod
-    def unset_means_off(cls, value: object) -> object:
-        return value or False
+    @property
+    def doctor_ai(self) -> bool:
+        return self.doctor_auth != "off"
 
 
 settings = Settings()  # type: ignore[call-arg]

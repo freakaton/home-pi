@@ -12,9 +12,10 @@ in its own container, `media-doctor`, next to the rest of the stack:
    guessed, shows its warnings and a one-line box for a correction, which goes back to it with a
    new run.
 
-A fix runs in one of two modes, picked by whether `CLAUDE_CODE_OAUTH_TOKEN` is set in `.env`:
-**basic** (plain scripts, no account needed) or **AI** (headless Claude Code on the Claude
-subscription, never the API key). See [Basic and AI doctor](#basic-and-ai-doctor).
+A fix runs in one of two modes, picked by `DOCTOR_AUTH` in `.env`: **basic** (`off`, plain
+scripts, no account needed) or **AI** (headless Claude Code, signed in with a Claude subscription
+token or an API key). See [Basic and AI doctor](#basic-and-ai-doctor) and
+[Signing in](#signing-in).
 
 Either way the doctor does not keep anything seeding: before every fix the worker removes the
 item's finished torrents from Transmission and keeps the files, so peers never get pieces of a file
@@ -94,7 +95,7 @@ The basic doctor (`.claude/skills/media-doctor/scripts/fix.py`) does only what h
 and needs no judgment: a flag, a folder name, a move the evidence makes plain. Whatever needs
 listening, reading, measuring or looking up a title is left to the AI doctor.
 
-| Problem | Basic (no token) | AI (token) |
+| Problem | Basic (`off`) | AI (`subscription`, `api_key`) |
 | --- | --- | --- |
 | `default-audio` (`LANGUAGE_MODE=dub` only) | marks the first of `AUDIO_LANGUAGES` the file has as default with `mkvpropedit` (MKV only) | the same, other containers too |
 | `extras-folder` | renames `Extra/`, `Bonus/`… to `extras` | the same |
@@ -124,8 +125,8 @@ owner should know is a warning on the item.
 
 The app keeps the same list as `BASIC_FIXES` in `features/library/models.py`, and a test keeps the
 two in step. The health page marks each problem in its guide as automatic or "needs AI", and
-without a token it offers "Fix this" only where the scripts can help and hides the note box and the
-token spend.
+with `DOCTOR_AUTH=off` it offers "Fix this" only where the scripts can help and hides the note
+box and the token spend.
 
 ## What gets fixed without asking
 
@@ -162,10 +163,16 @@ folders, nothing in the owner's languages) never reach the page. They are for an
 
 ## What a fix costs
 
-`claude -p --output-format json` reports the tokens used and what they would cost at API list
-prices. The worker stores both with the job and the page shows them per run and for the last 30
-days. The runs are on the subscription, so the price is an estimate of value and not a bill. Basic
-runs cost nothing and show no tokens.
+`claude -p --output-format json` reports the tokens used and what they cost at API list prices.
+The worker stores both with the job and the page shows them per run and for the last 30 days.
+Basic runs cost nothing and show no tokens.
+
+What that price means depends on how the doctor signs in:
+
+| `DOCTOR_AUTH` | What a fix costs |
+| --- | --- |
+| `subscription` | Nothing extra. Runs count against the plan's usage limits like any other Claude Code use, and the price on the page is only what the same tokens would cost on the API. |
+| `api_key` | About the price on the page, billed to the API key's Console account. Remuxing a disc or syncing subtitles takes many more turns than flipping a default track, so a busy night of downloads costs more than a quiet one. Set a spend limit in the Console. |
 
 ## Pieces
 
@@ -179,7 +186,7 @@ runs cost nothing and show no tokens.
 | Basic fixes and torrent removal | `.claude/skills/media-doctor/scripts/fix.py` |
 | Worker's side of the queue | `scripts/media-doctor-queue.py` |
 | Download hook | `scripts/torrent-done.sh` |
-| Worker's settings and Claude token | the stack's `.env`, under "Media doctor" |
+| Worker's settings and Claude credential | the stack's `.env`, under "Media doctor" |
 
 A job goes `queued` → `running` → `done` or `failed`. A job the worker was killed in the middle of
 is marked failed on the next start. Asking for the same item twice while it waits keeps one job.
@@ -191,27 +198,42 @@ of the stack. Its image is the app's Python base plus ffmpeg, mkvtoolnix, ffsubs
 `/opt/media-doctor/venv`), 7-Zip, jq, sqlite3, transmission-remote and Claude Code. Claude Code and
 ffsubsync are pinned by `CLAUDE_CODE_VERSION` and `FFSUBSYNC_VERSION` in the Dockerfile.
 
-That is enough for the basic doctor. For the AI doctor, make a subscription token on any machine
-with a browser:
+That is enough for the basic doctor. For the AI doctor, see [Signing in](#signing-in).
 
-```shell
-claude setup-token
-```
+## Signing in
 
-Then put it into the stack's `.env` and run `docker compose up -d`:
+`DOCTOR_AUTH` in `.env` picks the one credential the AI doctor uses:
+
+| `DOCTOR_AUTH` | Credential | Where it comes from |
+| --- | --- | --- |
+| `off` (default) | none: basic scripts only | |
+| `subscription` | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token` on any machine with a browser and a Claude plan; lasts a year |
+| `api_key` | `ANTHROPIC_API_KEY` | an API key from the Claude Console; billed per token |
+
+For example, with an API key:
 
 ```dotenv
-CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-…
+DOCTOR_AUTH=api_key
+ANTHROPIC_API_KEY=sk-ant-api03-…
 ```
 
-Only `media-doctor` gets the token. The app gets only `DOCTOR_AI=true`, so the page knows AI is on.
-The token lasts a year; without it, fix jobs run the basic scripts.
+Then run `docker compose up -d`. Only `media-doctor` gets the credential. The app gets only
+`DOCTOR_AUTH`, so the page knows whether AI is on and whether fixes are billed.
+
+If the chosen credential is empty, or `DOCTOR_AUTH` holds anything else, every fix job fails with
+that reason on the health page and in `docker compose logs media-doctor`. The worker never falls
+back to the basic scripts or to the other credential. Checks still run, and these failures do not
+count toward the two tries an item gets, so the fixes come back once the credential is set.
+
+Whether a plan's or the API's terms allow this kind of unattended use is for each user to check
+against Anthropic's current terms; this project does not decide it for you.
 
 ## Billing guard
 
 `ANTHROPIC_API_KEY` outranks the subscription token, and in `-p` mode Claude Code uses it without
-asking. So the script unsets `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` whatever `.env` holds,
-and without `CLAUDE_CODE_OAUTH_TOKEN` it runs the basic scripts and never calls Claude. Do not add `--bare` to the worker's command: bare mode ignores the
+asking. So before any job the worker unsets every credential `DOCTOR_AUTH` did not pick, and
+`ANTHROPIC_AUTH_TOKEN` always: an API key left in `.env` never bills a `subscription` run, and with
+`off` Claude is never called. Do not add `--bare` to the worker's command: bare mode ignores the
 subscription token and does not load skills. Auto-update is off in the image
 (`DISABLE_AUTOUPDATER=1`), so Claude Code changes only when `CLAUDE_CODE_VERSION` in the Dockerfile
 does.
@@ -259,11 +281,9 @@ check through the queue; muxing loose audio into a seeded film, dropping its tor
 `--move` and renaming its folder and episodes with `tr-rename.sh`, still seeding. That way of keeping
 torrents seeding has since been dropped (see the top of this page and #45).
 
-Not yet run: a fix job with Claude itself (needs the token), the skill's Jellyfin
+Not yet run: a fix job with Claude itself (needs a credential), the skill's Jellyfin
 `RemoteSearch/Apply` recipe, and the basic worker path (`fix.py`) against a real Transmission.
 
 ## Still open
 
 - **Being told**: results show only on the health page; nothing pushes a notification.
-- Check that the plan's terms allow unattended `claude -p` use. As of October 2026 it counts
-  against the plan's normal limits.

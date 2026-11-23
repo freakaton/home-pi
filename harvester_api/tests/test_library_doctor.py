@@ -128,9 +128,9 @@ def save_audit(doctor_dir: Path, audit: Audit) -> None:
     worker(doctor_dir, "save-audit", str(fresh))
 
 
-def run_next(doctor_dir: Path, status: str = "done", error: str = "", output: str = "") -> Job:
+def run_next(doctor_dir: Path, status: str = "done", error: str = "", output: str = "", exit_code: int = 1) -> Job:
     claimed = json.loads(worker(doctor_dir, "claim"))
-    command = ["finish", claimed["id"], status, "0" if status == "done" else "1", error]
+    command = ["finish", claimed["id"], status, "0" if status == "done" else str(exit_code), error]
     if output:
         result = doctor_dir / "claude.out"
         result.write_text(output)
@@ -145,7 +145,7 @@ def run_next(doctor_dir: Path, status: str = "done", error: str = "", output: st
 @pytest.fixture
 def doctor_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(settings, "data_dir", str(tmp_path))
-    monkeypatch.setattr(settings, "doctor_ai", True)
+    monkeypatch.setattr(settings, "doctor_auth", "subscription")
     root = tmp_path / "media-doctor"
     root.mkdir()
     return root
@@ -159,7 +159,7 @@ def audited(doctor_dir: Path) -> Path:
 
 @pytest.fixture
 def without_ai(doctor_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setattr(settings, "doctor_ai", False)
+    monkeypatch.setattr(settings, "doctor_auth", "off")
     return doctor_dir
 
 
@@ -307,6 +307,13 @@ def test_a_failed_automatic_fix_gets_one_more_try(client: TestClient, audited: P
         assert {job["path"] for job in queued} == expected
         for _ in queued:
             run_next(audited, "failed", error="claude did not finish the run")
+
+
+def test_fixes_refused_for_a_missing_credential_are_not_counted_as_tries(client: TestClient, audited: Path) -> None:
+    for _ in range(3):
+        for _ in client.post("/library/autofix").json():
+            run_next(audited, "failed", error="ANTHROPIC_API_KEY is empty", exit_code=store.NOT_CONFIGURED)
+    assert {job["path"] for job in client.post("/library/autofix").json()} == {LOOSE_AUDIO, WRONG_DEFAULT}
 
 
 def test_new_problems_on_a_fixed_item_are_fixed_automatically_again(client: TestClient, audited: Path) -> None:
@@ -529,7 +536,7 @@ def test_a_card_with_only_a_codec_warning_left_promises_no_more_fixing(
     monkeypatch: pytest.MonkeyPatch,
     ai: bool,  # noqa: FBT001
 ) -> None:
-    monkeypatch.setattr(settings, "doctor_ai", ai)
+    monkeypatch.setattr(settings, "doctor_auth", "subscription" if ai else "off")
     client.post("/library/doctor", data={"path": WRONG_DEFAULT})
     run_next(audited)
     left = AUDIT.model_copy(deep=True)
@@ -612,9 +619,23 @@ def test_a_job_still_running_has_no_duration_yet() -> None:
     assert job.duration is None
 
 
-@pytest.mark.parametrize(("value", "expected"), [("", False), ("true", True)])
-def test_the_ai_flag_compose_passes_turns_the_ai_doctor_on(value: str, expected: bool) -> None:  # noqa: FBT001
-    assert Settings(prowlarr_api_key="key", doctor_ai=value).doctor_ai is expected  # pyright: ignore[reportArgumentType]
+@pytest.mark.parametrize(("auth", "expected"), [("off", False), ("subscription", True), ("api_key", True)])
+def test_any_credential_turns_the_ai_doctor_on(auth: str, expected: bool) -> None:  # noqa: FBT001
+    assert Settings(prowlarr_api_key="key", doctor_auth=auth).doctor_ai is expected  # pyright: ignore[reportArgumentType]
+
+
+@pytest.mark.parametrize(("auth", "note"), [("subscription", "nothing is billed"), ("api_key", "billed to it")])
+def test_the_spend_note_says_whether_fixes_are_billed(
+    client: TestClient,
+    audited: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    auth: str,
+    note: str,
+) -> None:
+    monkeypatch.setattr(settings, "doctor_auth", auth)
+    client.post("/library/doctor", data={"path": WRONG_DEFAULT})
+    run_next(audited)
+    assert note in client.get("/library/health/panel").text
 
 
 @pytest.mark.usefixtures("audited", "without_ai")

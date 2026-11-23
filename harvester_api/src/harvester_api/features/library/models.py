@@ -170,6 +170,7 @@ class Spend(BaseModel):
 
 class Health(BaseModel):
     ai: bool = False
+    billed: bool = False
     audio_languages: list[str] = Field(default_factory=list[str])
     subtitle_languages: list[str] = Field(default_factory=list[str])
     dub_first: bool = False

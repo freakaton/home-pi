@@ -180,7 +180,7 @@
       "runs": health.spend.runs,
     }) }}</b>
     {% endif %}
-    {{ t("health.spend_note") }}
+    {{ t("health.spend_note.billed" if health.billed else "health.spend_note") }}
   </p>
   {% endif %}
 </section>
