@@ -35,9 +35,9 @@ page. Grabs go to Transmission RPC with the download directory picked from the M
 
 Finished downloads are checked and, where safe, repaired by the library doctor in its own container;
 `/library/health` shows the findings. Without a Claude account it runs plain scripts for the simple
-fixes (default audio track, extras folder, a series filed under films). With
-`CLAUDE_CODE_OAUTH_TOKEN` in `.env` it runs the `media-doctor` skill as headless Claude Code and
-handles the rest. An item the doctor works on stops seeding first. See
+fixes (default audio track, extras folder, a series filed under films). With `DOCTOR_AUTH` set to
+`subscription` (a Claude plan token) or `api_key` (billed per token) it runs the `media-doctor` skill
+as headless Claude Code and handles the rest. An item the doctor works on stops seeding first. See
 `docs/media-doctor-automation.md`.
 
 ## Running it
@@ -57,8 +57,8 @@ Out of the box the library is `./media/{Movies,TV_Shows}` and service state is `
 6. Optional: create a Jellyfin API key, set `JELLYFIN_API_KEY`, and add the two libraries. To
    rescan Jellyfin and queue the doctor after each download, point Transmission's
    `script-torrent-done-filename` at `/scripts/torrent-done.sh`.
-7. Optional: `CLAUDE_CODE_OAUTH_TOKEN` in `.env` (from `claude setup-token`) for the library
-   doctor's AI mode, then `docker compose up -d`.
+7. Optional: `DOCTOR_AUTH` with its credential in `.env` for the library doctor's AI mode, then
+   `docker compose up -d`.
 
 ### Forcing public DNS
 

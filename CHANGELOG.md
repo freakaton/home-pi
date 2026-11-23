@@ -15,14 +15,17 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
 - Transmission and Jellyfin see the library at `/media`, whatever `MEDIA_ROOT` is on the host.
 - The media doctor reads its settings (`MEDIA_DOCTOR_MODEL`, `MEDIA_DOCTOR_FIX_TIMEOUT`, …) and its
   `CLAUDE_CODE_OAUTH_TOKEN` from `.env`; `/etc/media-doctor/env` is no longer used.
-- The media doctor works without AI. With no `CLAUDE_CODE_OAUTH_TOKEN` it fixes the default audio
-  track, misnamed extras folders and series filed under `Movies` with plain scripts, and leaves the
-  rest marked "needs AI" on the health page. With the token it runs the AI doctor as before.
+- The media doctor works without AI. With `DOCTOR_AUTH=off` it fixes the default audio track,
+  misnamed extras folders and series filed under `Movies` with plain scripts, and leaves the rest
+  marked "needs AI" on the health page. With a credential it runs the AI doctor as before.
 - The media doctor no longer keeps torrents seeding: renames and moves are plain `mv`, and before each
   fix the item's finished torrent is removed from Transmission, files kept.
 - The media doctor never asks. It names an item Jellyfin could not identify itself and shows how sure
   it is; fixes every subtitle sync problem, a different cut included; and lists what the owner should
   know as warnings. An unusual video codec is shown as a warning and never re-encoded.
+- `DOCTOR_AUTH=off|subscription|api_key` in `.env` picks how the AI doctor signs in: a Claude plan
+  token (`CLAUDE_CODE_OAUTH_TOKEN`) or an API key (`ANTHROPIC_API_KEY`, billed per token). The worker
+  uses only that credential and fails fix jobs with the reason when it is missing.
 - A failed doctor run shows the real error instead of a fixed phrase, and a fix stops after 30
   minutes by default (`MEDIA_DOCTOR_FIX_TIMEOUT`, was 6 hours).
 - The media doctor follows the languages in `.env` instead of Russian: `AUDIO_LANGUAGES` and
@@ -67,7 +70,8 @@ done'
 ```
 
 If the media doctor was installed on the host, move `CLAUDE_CODE_OAUTH_TOKEN` from
-`/etc/media-doctor/env` into `.env`. Then turn off and delete its units and user, and start the
+`/etc/media-doctor/env` into `.env` and add `DOCTOR_AUTH=subscription` (without it the doctor runs
+only its basic scripts). Then turn off and delete its units and user, and start the
 container:
 
 ```shell
