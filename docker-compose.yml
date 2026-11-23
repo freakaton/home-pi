@@ -92,6 +92,7 @@ services:
     restart: unless-stopped
     user: "${PUID:-1000}:${PGID:-1000}"
     init: true
+    cpu_shares: 512
     read_only: true
     tmpfs:
       - /tmp

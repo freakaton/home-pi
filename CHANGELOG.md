@@ -57,16 +57,13 @@ for id in $(transmission-remote -l | awk "NR>1 && \$1+0 {print \$1+0}"); do
 done'
 ```
 
-If the media doctor is installed, re-run `sudo deploy/install-media-doctor.sh` so its units pick up
-the paths. Move `CLAUDE_CODE_OAUTH_TOKEN` from `/etc/media-doctor/env` into `.env` and run
-`docker compose up -d`. Delete `/etc/media-doctor/env` only after the install script has run: the
-old unit refuses to start without it.
-
-To move off the host-installed media doctor, turn off and delete its units and user, then start the
+If the media doctor was installed on the host, move `CLAUDE_CODE_OAUTH_TOKEN` from
+`/etc/media-doctor/env` into `.env`. Then turn off and delete its units and user, and start the
 container:
 
 ```shell
 sudo systemctl disable --now media-doctor.path media-doctor-audit.timer
+sudo systemctl stop media-doctor.service
 sudo rm /etc/systemd/system/media-doctor*.{path,service,timer}
 sudo systemctl daemon-reload
 sudo userdel mediadoctor

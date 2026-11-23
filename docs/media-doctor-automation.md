@@ -113,7 +113,7 @@ Items that are still downloading or gone are skipped.
 
 Each job remembers which problems the item had. The same item with the same problems is not queued
 again once a fix has finished, or after two failed runs, so a problem the doctor cannot solve costs
-one run and not one a night. The button ignores that rule.
+one run and not one after every check. The button ignores that rule.
 
 ## The report and the owner's note
 
@@ -197,7 +197,7 @@ does.
 
 Fix jobs run with permission prompts off, so the limits come from the container:
 
-- It runs as `PUID:PGID`, the library owner, with every capability dropped, `no-new-privileges`, no
+- It runs as `PUID:PGID`, the library owner, at half the CPU weight of the other services, with every capability dropped, `no-new-privileges`, no
   docker socket and no published ports.
 - Its root filesystem is read-only. It can write only to the library (`/media`), the app's data
   folder (`/data`, which holds `media-doctor/` and Claude Code's home in `media-doctor/home`) and a
