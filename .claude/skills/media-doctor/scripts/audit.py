@@ -29,7 +29,26 @@ def stack_value(key: str) -> str:
     return ""
 
 
+BIBLIOGRAPHIC_CODES = {
+    "sqi": "alb", "hye": "arm", "eus": "baq", "mya": "bur", "zho": "chi", "ces": "cze", "nld": "dut",
+    "fra": "fre", "kat": "geo", "deu": "ger", "ell": "gre", "isl": "ice", "mkd": "mac", "mri": "mao",
+    "msa": "may", "fas": "per", "ron": "rum", "slk": "slo", "bod": "tib", "cym": "wel",
+}  # fmt: skip
+
+
+def language_code(code: str) -> str:
+    code = code.strip().lower()
+    return BIBLIOGRAPHIC_CODES.get(code, code)
+
+
+def languages(value: str) -> list[str]:
+    return [language_code(code) for code in value.split(",") if code.strip()]
+
+
 LIBRARY_ROOT = Path(stack_value("MEDIA_ROOT") or "media").resolve()
+AUDIO_LANGUAGES = languages(stack_value("AUDIO_LANGUAGES") or "eng")
+SUBTITLE_LANGUAGES = languages(stack_value("SUBTITLE_LANGUAGES") or "eng")
+DUB_FIRST = (stack_value("LANGUAGE_MODE") or "original") == "dub"
 MOVIES = LIBRARY_ROOT / "Movies"
 SHOWS = LIBRARY_ROOT / "TV_Shows"
 CONTAINER_MEDIA_ROOT = Path("/media")
@@ -171,7 +190,7 @@ def probe(video: Path) -> list[Stream]:
         Stream(
             kind=raw.get("codec_type", ""),
             codec=raw.get("codec_name", ""),
-            language=raw.get("tags", {}).get("language", "").lower(),
+            language=language_code(raw.get("tags", {}).get("language", "")),
             title=raw.get("tags", {}).get("title", ""),
             default=bool(raw.get("disposition", {}).get("default")),
             pix_fmt=raw.get("pix_fmt", ""),
@@ -184,6 +203,11 @@ def probe(video: Path) -> list[Stream]:
 def effective_default(streams: list[Stream]) -> Stream | None:
     flagged = [stream for stream in streams if stream.default]
     return next(iter(flagged or streams), None)
+
+
+def preferred_audio(audio: list[Stream]) -> Stream | None:
+    ranked = [stream for stream in audio if stream.language in AUDIO_LANGUAGES]
+    return min(ranked, key=lambda stream: AUDIO_LANGUAGES.index(stream.language), default=None)
 
 
 def video_findings(video: Path, streams: list[Stream]) -> list[Finding]:
@@ -215,9 +239,9 @@ def audio_findings(video: Path, streams: list[Stream]) -> list[Finding]:
         detail = "several audio tracks, some without a language tag"
         findings.append(Finding("untagged-audio", "review", detail, str(video)))
     default = effective_default(audio)
-    has_russian = any(stream.language == "rus" for stream in audio)
-    if has_russian and default and default.language != "rus":
-        detail = f"Russian audio exists but playback starts on '{default.language or 'und'}'"
+    preferred = preferred_audio(audio)
+    if DUB_FIRST and preferred and default and default.language != preferred.language:
+        detail = f"'{preferred.language}' audio exists but playback starts on '{default.language or 'und'}'"
         findings.append(Finding("default-audio", "review", detail, str(video)))
     return findings
 
@@ -229,11 +253,13 @@ def language_findings(video: Path, streams: list[Stream], *, has_sidecars: bool)
     if any(stream.language in UNTAGGED for stream in subtitles):
         detail = "subtitle track without a language tag"
         findings.append(Finding("untagged-subs", "review", detail, str(video)))
-    if has_sidecars or any(stream.language == "rus" for stream in spoken):
+    wanted = {"audio": AUDIO_LANGUAGES, "subtitle": SUBTITLE_LANGUAGES}
+    if has_sidecars or any(stream.language in wanted[stream.kind] for stream in spoken):
         return findings
     untagged = " (some tracks are untagged)" if any(s.language in UNTAGGED for s in spoken) else ""
-    detail = f"no Russian audio or subtitles{untagged}"
-    return [*findings, Finding("no-russian", "info", detail, str(video))]
+    audio, subs = "/".join(AUDIO_LANGUAGES), "/".join(SUBTITLE_LANGUAGES)
+    detail = f"no {audio} audio and no {subs} subtitles{untagged}"
+    return [*findings, Finding("no-preferred-language", "info", detail, str(video))]
 
 
 def structure_findings(files: list[Path]) -> list[Finding]:

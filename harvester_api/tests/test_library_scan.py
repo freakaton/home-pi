@@ -30,17 +30,24 @@ def test_no_scan_is_running_without_a_jellyfin_key(client: TestClient) -> None:
 
 
 @pytest.mark.usefixtures("jellyfin_key")
-def test_rescan_asks_jellyfin_to_refresh_the_library(client: TestClient, upstream: Upstream) -> None:
+def test_rescan_sets_the_metadata_language_then_refreshes_the_library(client: TestClient, upstream: Upstream) -> None:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
+        if request.method == "GET":
+            return httpx.Response(HTTPStatus.OK, json=[] if "VirtualFolders" in request.url.path else {})
         return httpx.Response(HTTPStatus.NO_CONTENT)
 
     upstream("jellyfin", handler)
     assert client.post("/library/rescan").json() == {"ok": True}
-    assert seen[0].url.path.endswith("/Library/Refresh")
-    assert API_KEY in seen[0].headers["Authorization"]
+    assert [request.url.path.removeprefix("/jellyfin") for request in seen] == [
+        "/System/Configuration",
+        "/System/Configuration",
+        "/Library/VirtualFolders",
+        "/Library/Refresh",
+    ]
+    assert API_KEY in seen[-1].headers["Authorization"]
 
 
 @pytest.mark.usefixtures("jellyfin_key")

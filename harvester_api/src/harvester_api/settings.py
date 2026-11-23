@@ -1,5 +1,9 @@
+from typing import Annotated, Literal
+
 from pydantic import field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+LanguageMode = Literal["dub", "original"]
 
 
 class Settings(BaseSettings):
@@ -21,6 +25,18 @@ class Settings(BaseSettings):
     data_dir: str = "/data"
 
     doctor_ai: bool = False
+
+    audio_languages: Annotated[list[str], NoDecode] = ["eng"]
+    subtitle_languages: Annotated[list[str], NoDecode] = ["eng"]
+    language_mode: LanguageMode = "original"
+    metadata_language: str = "en"
+    metadata_country: str = "US"
+
+    @field_validator("audio_languages", "subtitle_languages", mode="before")
+    @classmethod
+    def comma_separated(cls, value: str | list[str]) -> list[str]:
+        codes = value.split(",") if isinstance(value, str) else value
+        return [code.strip().lower() for code in codes if code.strip()]
 
     @field_validator("doctor_ai", mode="before")
     @classmethod

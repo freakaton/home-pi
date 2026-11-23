@@ -65,6 +65,26 @@ The file is written by two users: the container (`PUID`) and `mediadoctor`, both
 group, so it has to stay group-writable. SQLite creates files as 644 whatever the umask, so
 the app sets the mode when it creates the file and the install script sets it again.
 
+## Languages
+
+The doctor follows the languages in `.env`:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `AUDIO_LANGUAGES` | `eng` | audio languages, ISO 639-2, most preferred first: `rus,eng` |
+| `SUBTITLE_LANGUAGES` | `eng` | subtitle languages, the same way |
+| `LANGUAGE_MODE` | `original` | `original`: playback starts on the film's own audio. `dub`: on the first of `AUDIO_LANGUAGES` the file has |
+| `METADATA_LANGUAGE`, `METADATA_COUNTRY` | `en`, `US` | what Jellyfin fetches titles, overviews and ratings in |
+
+`ger` and `deu`, `fre` and `fra` and the other ISO 639-2 pairs count as the same language. The
+audit can only check the default track in `dub` mode: which track is the original is not in the
+tags, so in `original` mode the AI doctor works it out while it remuxes. An item with no audio in
+`AUDIO_LANGUAGES` and no subtitles in `SUBTITLE_LANGUAGES` gets `no-preferred-language` (`info`).
+
+The app writes the metadata language and country into Jellyfin's server settings and every library
+before each rescan, and only when they differ. Items Jellyfin already has keep their old metadata
+until you refresh them in Jellyfin with "Replace all metadata".
+
 ## Basic and AI doctor
 
 The basic doctor (`.claude/skills/media-doctor/scripts/fix.py`) does only what has one right answer
@@ -73,7 +93,7 @@ listening, reading, measuring or looking up a title is left to the AI doctor.
 
 | Problem | Basic (no token) | AI (token) |
 | --- | --- | --- |
-| `default-audio` | marks the Russian track as default with `mkvpropedit` (MKV only) | the same, other containers too |
+| `default-audio` (`LANGUAGE_MODE=dub` only) | marks the first of `AUDIO_LANGUAGES` the file has as default with `mkvpropedit` (MKV only) | the same, other containers too |
 | `extras-folder` | renames `Extra/`, `Bonus/`… to `extras` | the same |
 | `misplaced` marked `fix` | moves the series from `Movies` to `TV_Shows` when its files carry episode numbers | also names it `Show Name (Year)` and merges it into a show already there; tells a film collection from a series |
 | junk (`._*`, `.DS_Store`) | deleted while the item is fixed | the same |
@@ -87,12 +107,12 @@ listening, reading, measuring or looking up a title is left to the AI doctor.
 | `video-codec` (AV1, Hi10P, anything unusual) | shown as a warning | the same: never re-encoded |
 | `unreadable`, `no-audio` | needs AI | diagnosed; the cause goes in the report |
 | `no-video`, `incomplete`, `missing` | shown, nothing to do | the same |
-| `container`, old codecs that play, `no-russian`, `season-as-series` | not shown (`info`) | the same |
+| `container`, old codecs that play, `no-preferred-language`, `season-as-series` | not shown (`info`) | the same |
 | subtitles out of sync, a different cut included | needs AI | measured with ffsubsync and corrected, in segments for a different cut |
 | a dub out of sync | needs AI | constant shift corrected; a stretch that needs a re-encode is left with a warning |
-| garbled Cyrillic subtitles | needs AI | converted to UTF-8 |
+| garbled subtitle text (Cyrillic in Windows-1251 and other legacy encodings) | needs AI | converted to UTF-8 |
 | a film that came in parts | needs AI | joined into one file |
-| release-group track names, Russian tracks not first | needs AI | named and reordered while the file is remuxed anyway |
+| release-group track names, tracks not in the order of the owner's languages | needs AI | named and reordered while the file is remuxed anyway |
 | a plausible but wrong Jellyfin match | needs AI | the audit cannot see it; checked while fixing |
 | the owner's note on the page | not offered | a correction, usually the real title |
 
@@ -135,7 +155,7 @@ When a run fails, the page shows the real error: the end of `claude`'s or `fix.p
 error the agent reported with the command and path it came from.
 
 Findings marked `info` (old containers and codecs that play everywhere, junk files, season-named
-folders, no Russian track) never reach the page. They are for an interactive run of the skill.
+folders, nothing in the owner's languages) never reach the page. They are for an interactive run of the skill.
 
 ## What a fix costs
 

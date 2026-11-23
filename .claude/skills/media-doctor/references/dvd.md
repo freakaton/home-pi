@@ -48,8 +48,8 @@ normal files.
    the palette into each extracted `.idx`, and let mkvmerge build the tracks from those.
 
 5. **Final mux** with mkvmerge: video and audio from the intermediate file (`--no-subtitles`), the
-   patched `.idx` files, `--chapters`, languages, track names, `--track-order`. Russian subtitles
-   first with the default flag; original audio as it is.
+   patched `.idx` files, `--chapters`, languages, track names, `--track-order`. Tracks ordered and flagged by the owner's languages (SKILL.md, "What a finished
+   item looks like").
 
 ## The three things that go wrong
 

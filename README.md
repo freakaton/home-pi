@@ -45,7 +45,8 @@ Out of the box the library is `./media/{Movies,TV_Shows}` and service state is `
 `MEDIA_ROOT` and `DATA_ROOT` to put them elsewhere, such as an external drive.
 
 1. Install Docker and clone this repo.
-2. `cp .env.example .env`, then set `TZ`, and `PUID`/`PGID` if your user is not 1000.
+2. `cp .env.example .env`, then set `TZ`, `PUID`/`PGID` if your user is not 1000, and your
+   languages (`AUDIO_LANGUAGES`, `SUBTITLE_LANGUAGES`, `LANGUAGE_MODE`, `METADATA_LANGUAGE`).
 3. Create the folders as that user: `mkdir -p media/Movies media/TV_Shows data/data` (or the same
    under your `MEDIA_ROOT` and `DATA_ROOT`).
 4. `docker compose up -d --build`, then `./bootstrap.sh` to put Prowlarr under `/prowlarr`.

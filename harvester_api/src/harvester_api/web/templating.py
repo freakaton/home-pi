@@ -47,11 +47,17 @@ def approx_usd(value: float) -> str:
     return f"< ${CENT}" if 0 < value < CENT else f"${value:.2f}"
 
 
+def language_names(codes: list[str], t: Callable[[str], str]) -> str:
+    names = [t(f"language.{code}") for code in codes]
+    return ", ".join(name if name != f"language.{code}" else code for code, name in zip(codes, names, strict=True))
+
+
 templates.env.globals["static_url"] = static_url  # pyright: ignore[reportArgumentType]
 templates.env.filters["local_time"] = local_time
 templates.env.filters["short_duration"] = short_duration
 templates.env.filters["compact_number"] = compact_number
 templates.env.filters["approx_usd"] = approx_usd
+templates.env.filters["language_names"] = language_names  # pyright: ignore[reportArgumentType]
 
 
 @dataclass(frozen=True)

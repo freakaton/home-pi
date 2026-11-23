@@ -8,6 +8,7 @@ import pytest
 from harvester_api.integrations.jellyfin import JellyfinClient
 from harvester_api.integrations.prowlarr import ProwlarrClient
 from harvester_api.integrations.transmission import SESSION_HEADER, TransmissionClient
+from harvester_api.settings import Settings, settings
 
 from .conftest import Handler
 
@@ -91,6 +92,39 @@ async def test_jellyfin_reports_no_scan_while_the_library_refresh_is_idle(tasks:
         assert not await JellyfinClient(http).scan_running()
 
 
+async def test_jellyfin_gets_the_metadata_language_only_where_it_differs(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "metadata_language", "ru")
+    monkeypatch.setattr(settings, "metadata_country", "RU")
+    server = {"PreferredMetadataLanguage": "en", "MetadataCountryCode": "US", "ServerName": "pi"}
+    libraries = [
+        {"ItemId": "movies", "Name": "Movies", "LibraryOptions": {"PreferredMetadataLanguage": "en", "Enabled": True}},
+        {"ItemId": "shows", "LibraryOptions": {"PreferredMetadataLanguage": "ru", "MetadataCountryCode": "RU"}},
+    ]
+    posted: list[tuple[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            posted.append((request.url.path, json.loads(request.content)))
+            return httpx.Response(HTTPStatus.NO_CONTENT)
+        return httpx.Response(HTTPStatus.OK, json=server if request.url.path.endswith("/Configuration") else libraries)
+
+    async with http_client(handler) as http:
+        await JellyfinClient(http).apply_metadata_language()
+    assert posted == [
+        (
+            "/jellyfin/System/Configuration",
+            {"PreferredMetadataLanguage": "ru", "MetadataCountryCode": "RU", "ServerName": "pi"},
+        ),
+        (
+            "/jellyfin/Library/VirtualFolders/LibraryOptions",
+            {
+                "Id": "movies",
+                "LibraryOptions": {"PreferredMetadataLanguage": "ru", "MetadataCountryCode": "RU", "Enabled": True},
+            },
+        ),
+    ]
+
+
 async def test_prowlarr_reads_when_a_tracker_failed_and_until_when_it_is_blocked() -> None:
     rows = [{"indexerId": BLOCKED_ID, "disabledTill": "2026-10-01T12:00:00Z", "initialFailure": "2026-10-01T11:00:00Z"}]
     async with http_client(lambda _: httpx.Response(HTTPStatus.OK, json=rows)) as http:
@@ -113,3 +147,7 @@ async def test_prowlarr_searches_one_indexer_for_the_query() -> None:
     assert seen[0].url.params["query"] == "nosferatu"
     assert seen[0].url.params["indexerIds"] == "7"
     assert (hit.title, hit.size_bytes, hit.seeders) == ("Nosferatu 1922", 700, 3)
+
+
+def test_languages_in_env_are_a_comma_separated_list() -> None:
+    assert Settings(prowlarr_api_key="", audio_languages="RUS, eng,").audio_languages == ["rus", "eng"]  # pyright: ignore[reportArgumentType]
