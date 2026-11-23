@@ -7,7 +7,7 @@ from harvester_api import deps
 from harvester_api.web.templating import base_context, templates
 
 from . import doctor
-from .models import LOSSLESS_REVIEW_CODES, Job
+from .models import Job
 
 router = APIRouter(prefix="/library")
 NOTE_LENGTH = 500
@@ -40,10 +40,7 @@ HistoryRange = Literal["recent", "all"]
 
 def _health_response(request: Request, template: str, history: HistoryRange) -> HTMLResponse:
     ctx = base_context(section_key="section.health")
-    page = ctx.merge(
-        health=doctor.health(whole_history=history == "all"),
-        lossless_review_codes=LOSSLESS_REVIEW_CODES,
-    )
+    page = ctx.merge(health=doctor.health(whole_history=history == "all"))
     return templates.TemplateResponse(request, template, page)
 
 

@@ -53,13 +53,16 @@
 .guide ul { margin: 0; padding: 0 0 0 20px; font-size: 16px; }
 .guide li { margin-bottom: 4px; }
 .guide .codes { display: block; font: 13px/1.5 var(--mono); color: var(--ink-soft); }
-.guide .auto {
+.guide .auto,
+.guide .ai-only {
   padding: 0 5px;
   border: 1px solid var(--ink);
   background: var(--teal);
   font: 700 12px/1.5 var(--mono);
   color: var(--bevel-light);
 }
+.guide .ai-only { background: transparent; color: var(--ink-soft); }
+.guide .basic-mode { margin-top: 12px; font-weight: 700; }
 
 .jobs,
 .items,
@@ -119,7 +122,9 @@
   padding: 0 0 14px;
   border-bottom: 1px solid var(--rule);
 }
+.job-error { white-space: pre-line; }
 .history .job-error { margin: 10px 0 0; color: var(--accent); }
+.history .doubt { margin: 10px 0 0; font-weight: 700; }
 .history .report,
 .history .report-text {
   margin: 10px 0 0;
@@ -175,8 +180,8 @@
   gap: 8px;
 }
 .visit .job-error { margin: 0; color: var(--accent); }
-.needs-title { margin: 0; font-weight: 700; }
-.needs { margin: 0; padding: 0 0 0 20px; }
+.doubt { margin: 0; font-weight: 700; }
+.warnings { margin: 0; padding: 0 0 0 20px; }
 .stuck { margin: 0; font-size: 16px; color: var(--ink-soft); }
 .hint { display: flex; flex-wrap: wrap; gap: 8px; }
 .hint input { flex: 1 1 260px; min-width: 0; }

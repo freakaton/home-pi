@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import json
+import re
 import sqlite3
 import sys
 from collections.abc import Generator
@@ -14,6 +15,8 @@ REPO = Path(__file__).resolve().parent.parent
 SCHEMA = REPO / "harvester_api/src/harvester_api/features/library/schema.sql"
 BUSY_SECONDS = 30
 INTERRUPTED = "interrupted: the worker was stopped mid-run"
+CONTAINER_MEDIA = "/media"
+LIBRARY_ITEM = re.compile(r"(Movies|TV_Shows)/[^/]+")
 
 
 @dataclass
@@ -33,6 +36,7 @@ class Run:
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
     cost_usd: float | None = None
+    path: str = ""
 
 
 @dataclass
@@ -84,6 +88,14 @@ def claim(root: Path) -> None:
     print(json.dumps(dict(job), ensure_ascii=False))
 
 
+def library_path(structured: object) -> str:
+    report = cast("dict[str, Any]", structured) if isinstance(structured, dict) else {}
+    moved = report.get("path")
+    if not isinstance(moved, str) or not LIBRARY_ITEM.fullmatch(moved) or moved.endswith(("/.", "/..")):
+        return ""
+    return f"{CONTAINER_MEDIA}/{moved}"
+
+
 def read_run(output: Path | None) -> Run:
     if output is None or not output.exists():
         return Run()
@@ -108,6 +120,7 @@ def read_run(output: Path | None) -> Run:
         cache_read_tokens=sum(used.cache_read_tokens for used in usage),
         cache_write_tokens=sum(used.cache_write_tokens for used in usage),
         cost_usd=claude.get("total_cost_usd"),
+        path=library_path(structured),
     )
 
 
@@ -116,7 +129,8 @@ def finish(root: Path, job_id: str, outcome: Outcome, run: Run) -> None:
         db.execute(
             "UPDATE jobs SET status = ?, finished_at = ?, exit_code = ?, error = ?,"
             " report = ?, report_json = ?, model = ?, input_tokens = ?, output_tokens = ?,"
-            " cache_read_tokens = ?, cache_write_tokens = ?, cost_usd = ? WHERE id = ?",
+            " cache_read_tokens = ?, cache_write_tokens = ?, cost_usd = ?, path = COALESCE(NULLIF(?, ''), path)"
+            " WHERE id = ?",
             (outcome.status, now(), outcome.exit_code, outcome.error, *astuple(run), job_id),
         )
 

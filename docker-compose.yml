@@ -73,6 +73,7 @@ services:
       - BRAND=${BRAND:-Home Pi}
       - PROWLARR_API_KEY=${PROWLARR_API_KEY}
       - JELLYFIN_API_KEY=${JELLYFIN_API_KEY:-}
+      - DOCTOR_AI=${CLAUDE_CODE_OAUTH_TOKEN:+true}
       - DATA_DIR=/data
     volumes:
       - ${DATA_ROOT:-./data}/data:/data

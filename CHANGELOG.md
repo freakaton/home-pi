@@ -13,8 +13,18 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
 - Every setting now lives in `.env`, grouped by the service that uses it; see `.env.example`. A
   fresh clone keeps the library in `./media` and service state in `./data`.
 - Transmission and Jellyfin see the library at `/media`, whatever `MEDIA_ROOT` is on the host.
-- The media doctor reads its settings (`MEDIA_DOCTOR_MODEL`, `MEDIA_DOCTOR_FIX_TIMEOUT`, …) from
-  `.env`; `/etc/media-doctor/env` only needs `CLAUDE_CODE_OAUTH_TOKEN`.
+- The media doctor reads its settings (`MEDIA_DOCTOR_MODEL`, `MEDIA_DOCTOR_FIX_TIMEOUT`, …) and its
+  `CLAUDE_CODE_OAUTH_TOKEN` from `.env`; `/etc/media-doctor/env` is no longer used.
+- The media doctor works without AI. With no `CLAUDE_CODE_OAUTH_TOKEN` it fixes the default audio
+  track, misnamed extras folders and series filed under `Movies` with plain scripts, and leaves the
+  rest marked "needs AI" on the health page. With the token it runs the AI doctor as before.
+- The media doctor no longer keeps torrents seeding: renames and moves are plain `mv`, and before each
+  fix the item's finished torrent is removed from Transmission, files kept.
+- The media doctor never asks. It names an item Jellyfin could not identify itself and shows how sure
+  it is; fixes every subtitle sync problem, a different cut included; and lists what the owner should
+  know as warnings. An unusual video codec is shown as a warning and never re-encoded.
+- A failed doctor run shows the real error instead of a fixed phrase, and a fix stops after 30
+  minutes by default (`MEDIA_DOCTOR_FIX_TIMEOUT`, was 6 hours).
 
 ### Migration
 
@@ -38,4 +48,6 @@ done'
 ```
 
 If the media doctor is installed, re-run `sudo deploy/install-media-doctor.sh` so its units pick up
-the paths, and drop everything but `CLAUDE_CODE_OAUTH_TOKEN` from `/etc/media-doctor/env`.
+the paths. Move `CLAUDE_CODE_OAUTH_TOKEN` from `/etc/media-doctor/env` into `.env` and run
+`docker compose up -d`. Delete `/etc/media-doctor/env` only after the install script has run: the
+old unit refuses to start without it.

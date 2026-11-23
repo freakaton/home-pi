@@ -4,7 +4,6 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORKER=mediadoctor
 WORKER_HOME=/var/lib/media-doctor
-ENV_FILE=/etc/media-doctor/env
 VENV=/opt/media-doctor/venv
 
 if [[ ${EUID} -ne 0 ]]; then
@@ -58,18 +57,16 @@ fi
 install -d -o "${LIBRARY_OWNER}" -g "${LIBRARY_GROUP}" -m 2775 \
 	"${DATA}" "${DATA}/running" "${SCRATCH}" "${SCRATCH}/work"
 
-if [[ ! -e "${ENV_FILE}" ]]; then
-	install -d -m 755 "$(dirname "${ENV_FILE}")"
-	install -m 600 /dev/null "${ENV_FILE}"
-	echo "CLAUDE_CODE_OAUTH_TOKEN=" >"${ENV_FILE}"
-fi
-
 if [[ -e "${DATA}/doctor.db" ]]; then
 	chmod 664 "${DATA}/doctor.db"
 fi
 
 if ! command -v transmission-remote >/dev/null; then
 	apt-get install -y --no-install-recommends transmission-cli
+fi
+
+if ! command -v mkvpropedit >/dev/null; then
+	apt-get install -y --no-install-recommends mkvtoolnix
 fi
 
 if ! command -v sqlite3 >/dev/null; then
@@ -101,6 +98,7 @@ systemctl restart media-doctor.path media-doctor-audit.timer
 
 claude_version="$(sudo -u "${WORKER}" -H "${WORKER_HOME}/.local/bin/claude" --version)" || true
 echo "media doctor installed. claude: ${claude_version}"
-if ! grep -q '^CLAUDE_CODE_OAUTH_TOKEN=.' "${ENV_FILE}"; then
-	echo "fixes stay off until ${ENV_FILE} has CLAUDE_CODE_OAUTH_TOKEN (from: claude setup-token)"
+claude_token="$(stack_value CLAUDE_CODE_OAUTH_TOKEN)"
+if [[ -z "${claude_token}" ]]; then
+	echo "no CLAUDE_CODE_OAUTH_TOKEN in .env: the doctor runs its basic scripts only (token from: claude setup-token)"
 fi

@@ -54,7 +54,8 @@ def enqueue_fix(path: str, source: JobSource, note: str = "") -> Job:
     if not is_library_item(path):
         raise NotALibraryItemError("not a top-level item of the movie or series library")
     item = _audited_items().get(path)
-    if source != "download" and item is None:
+    corrected = bool(note) and bool(store.last_fixes([path]))
+    if source != "download" and item is None and not corrected:
         raise NotALibraryItemError("not an item of the latest library check")
     return enqueue("fix", source, path, item.problems if item else "", note)
 
@@ -68,7 +69,7 @@ def enqueue_automatic_fixes() -> list[Job]:
     return [
         enqueue("fix", "auto", item.path, item.problems)
         for item in _audited_items().values()
-        if item.fixed_unattended and not _already_tried(item)
+        if item.fixed_unattended(ai=settings.doctor_ai) and not _already_tried(item)
     ]
 
 
@@ -81,6 +82,7 @@ def health(*, whole_history: bool = False) -> Health:
     )
     history = store.history(None if whole_history else RECENT_JOBS)
     return Health(
+        ai=settings.doctor_ai,
         checked_at=audit.checked_at if audit else None,
         notes=audit.notes if audit else [],
         items=flagged,

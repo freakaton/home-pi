@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +19,13 @@ class Settings(BaseSettings):
     tv_dir: str = "/media/TV_Shows"
 
     data_dir: str = "/data"
+
+    doctor_ai: bool = False
+
+    @field_validator("doctor_ai", mode="before")
+    @classmethod
+    def unset_means_off(cls, value: object) -> object:
+        return value or False
 
 
 settings = Settings()  # type: ignore[call-arg]

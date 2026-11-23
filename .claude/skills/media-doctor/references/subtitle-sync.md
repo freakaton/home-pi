@@ -58,7 +58,9 @@ error.
 A dubbed audio track can be the wrong reference: if the Russian dub was itself laid in slightly
 off, measure against the original-language track with `--reference-stream a:N` (ffmpeg numbering,
 zero-based among audio streams) and against the dub, and compare. The subtitle should follow the
-track the user actually listens to — ask if they differ by more than half a second.
+track the user actually listens to, which is the default audio track (Russian first, SKILL.md).
+When the two differ by more than half a second, align to the default track and mention it in the
+warnings.
 
 ## Verify the correction before using it
 
@@ -86,14 +88,15 @@ mkvmerge -o "$WORK/out.mkv" \
 `--track-order` (fileIndex:trackId) puts the new track back where the old one sat. For an `.ass`
 subtitle use `.ass` in and out — ffsubsync keeps the styling.
 
-This writes a new file, so the rules for replaced files and seeded items in SKILL.md apply. A sidecar
+This writes a new file, so the rules for replaced files in SKILL.md apply. A sidecar
 subtitle that is being muxed for the first time should simply be measured first and muxed in its
 corrected form.
 
 **Image subtitles** (PGS from Blu-ray, VobSub from DVD) have no text to analyse. If a text track of
 the same release was measured, apply its offset with mkvmerge's `--sync TID:<milliseconds>` on the
-image track (negative = earlier). A frame-rate mismatch on an image track is beyond a safe automatic
-fix — report it.
+image track (negative = earlier). A frame-rate mismatch is applied the same way, with the ratio the
+text track measured: `--sync TID:<ms>,<num>/<den>`. With no text track of the same release to
+measure, leave the image track as it is and say so in the warnings.
 
 ## Different cut
 
@@ -104,18 +107,28 @@ which can, is not installed (no arm64 build, no Rust toolchain on the Pi).
 Confirm it by measuring halves: split the subtitle file at its midpoint, run each half through
 ffsubsync with `--no-fix-framerate`. Two clearly different offsets mean a different cut.
 
-Then do not apply a compromise shift — it makes the whole film slightly wrong instead of half of it
-badly wrong, which is harder to notice and just as annoying. Report the two offsets and where the
-break is, and suggest finding a subtitle for this release (the runtime and release name from the
-file are what to search by). If the subtitle is otherwise irreplaceable, a manual two-segment
-re-time is possible: shift cues before the break by the first offset and after it by the second.
+Do not apply a compromise shift — it makes the whole film slightly wrong instead of half of it
+badly wrong. Re-time it in segments instead:
+
+1. Find the break. Keep halving the part whose two halves disagree until the window is a few
+   minutes long; the break is the first cue in that window whose offset matches the later half.
+2. Shift the cues before the break by the first offset and the cues after it by the second
+   (a short Python script over the `.srt` is enough). Two or more breaks are handled the same way,
+   one segment at a time.
+3. Verify every segment as in "Verify the correction" (each lands within ±0.3, cue count
+   unchanged), then apply as usual.
+
+If a segment will not measure at all (no speech, music only), keep the neighbouring segment's
+offset for it and say so in the warnings.
 
 ## Audio that is out of sync
 
 A dub track muxed from another release can be off in the same three ways. mkvmerge's
 `--sync TID:<ms>[,<num>/<den>]` shifts and stretches an audio track's timestamps without
-re-encoding, but there is no automatic measurement here: get the offset by comparing the speech
-onsets of the dub and the original track at two points far apart, apply, and let the user confirm by
-ear. A constant shift is safe. A stretch (PAL dub on a 23.976 picture) only rewrites timestamps, so
-the audio frames no longer butt up against each other and players may click or drop out — the real
-fix is re-encoding that track with ffmpeg's `atempo`, which is on the ask-first list.
+re-encoding. Measure it with ffsubsync, using a subtitle that is in sync with the picture as the
+yardstick: measure that subtitle against the original track and against the dub
+(`--reference-stream a:N`); the difference between the two offsets is the dub's offset. Do it at two
+points far apart, apply a constant shift, and measure again. A stretch (PAL dub on a 23.976 picture)
+only rewrites timestamps, so the audio frames no longer butt up against each other and players may
+click or drop out — the real fix is re-encoding that track with ffmpeg's `atempo`, which is never
+done unattended. Leave such a track as it is and say so in the warnings.

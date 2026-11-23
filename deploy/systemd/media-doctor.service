@@ -9,7 +9,6 @@ User=mediadoctor
 Group=@LIBRARY_GROUP@
 UMask=0002
 WorkingDirectory=@REPO@
-EnvironmentFile=/etc/media-doctor/env
 EnvironmentFile=@REPO@/.env
 Environment=HOME=/var/lib/media-doctor
 Environment=PATH=/var/lib/media-doctor/.local/bin:/usr/local/bin:/usr/bin:/bin

@@ -8,10 +8,17 @@ Pi it runs without the laptop:
    button on `/library/health` ("Library Doctor"). When it finishes, every item the doctor can fix
    losslessly is queued on its own.
 3. **By hand** — the page lists what the last check found; "Fix this" asks the doctor to try an
-   item it would not touch on its own. An item the doctor could not finish shows what it needs to
-   know and a one-line box for the answer, which goes back to it with a new run.
+   item it would not touch on its own. An item the doctor could not finish, or whose title it
+   guessed, shows its warnings and a one-line box for a correction, which goes back to it with a
+   new run.
 
-Fixes run headless Claude Code on the **Claude subscription**, never the API key.
+A fix runs in one of two modes, picked by whether `CLAUDE_CODE_OAUTH_TOKEN` is set in `.env`:
+**basic** (plain scripts, no account needed) or **AI** (headless Claude Code on the Claude
+subscription, never the API key). See [Basic and AI doctor](#basic-and-ai-doctor).
+
+Either way the doctor does not keep anything seeding: before every fix the worker removes the
+item's finished torrents from Transmission and keeps the files, so peers never get pieces of a file
+the fix changes.
 
 ## The shape
 
@@ -24,7 +31,8 @@ a finished check (POST /library/autofix) ────┘   data/media-doctor/wak
                                                      media-doctor.path (systemd, on the host)
                                                                        │
                               media-doctor.service ─► scripts/media-doctor-worker.sh, one job at a time
-                                 audit job: audit.py --json            fix job: claude -p "/media-doctor …"
+          audit job: audit.py --json      fix job: fix.py drop-torrent, then
+                                                   fix.py run (basic) or claude -p "/media-doctor …" (AI)
                                                                        │
                               scripts/media-doctor-queue.py writes the result back to doctor.db
                                                                        │
@@ -57,11 +65,51 @@ The file is written by two users: the container (`PUID`) and `mediadoctor`, both
 group, so it has to stay group-writable. SQLite creates files as 644 whatever the umask, so
 the app sets the mode when it creates the file and the install script sets it again.
 
+## Basic and AI doctor
+
+The basic doctor (`.claude/skills/media-doctor/scripts/fix.py`) does only what has one right answer
+and needs no judgment: a flag, a folder name, a move the evidence makes plain. Whatever needs
+listening, reading, measuring or looking up a title is left to the AI doctor.
+
+| Problem | Basic (no token) | AI (token) |
+| --- | --- | --- |
+| `default-audio` | marks the Russian track as default with `mkvpropedit` (MKV only) | the same, other containers too |
+| `extras-folder` | renames `Extra/`, `Bonus/`… to `extras` | the same |
+| `misplaced` marked `fix` | moves the series from `Movies` to `TV_Shows` when its files carry episode numbers | also names it `Show Name (Year)` and merges it into a show already there; tells a film collection from a series |
+| junk (`._*`, `.DS_Store`) | deleted while the item is fixed | the same |
+| `sidecar-subs`, `sidecar-audio` | needs AI | muxed in after a language, charset and sync check |
+| `untagged-audio`, `untagged-subs` | needs AI | language found by listening or reading |
+| `dvd-structure`, `bluray-structure` | needs AI | converted to one MKV; an episode disc is split and numbered by TMDB's runtimes |
+| `disc-image` | needs AI | left with a warning: mounting needs root. Converted once the doctor runs in its own container (#12) |
+| `episode-unparsed` | needs AI | renumbered by TMDB's episode list; specials go to `Season 00` |
+| `jellyfin-unmatched`, `series-split`, `series-empty`, `misplaced` marked `review` | shown as a problem, needs AI | the title is worked out from names, tags, runtime, languages and TMDB, renamed and matched, with a confidence |
+| `jellyfin-missing` | shown, nothing to do | rescan; on an old item, the reason Jellyfin skips it is fixed |
+| `video-codec` (AV1, Hi10P, anything unusual) | shown as a warning | the same: never re-encoded |
+| `unreadable`, `no-audio` | needs AI | diagnosed; the cause goes in the report |
+| `no-video`, `incomplete`, `missing` | shown, nothing to do | the same |
+| `container`, old codecs that play, `no-russian`, `season-as-series` | not shown (`info`) | the same |
+| subtitles out of sync, a different cut included | needs AI | measured with ffsubsync and corrected, in segments for a different cut |
+| a dub out of sync | needs AI | constant shift corrected; a stretch that needs a re-encode is left with a warning |
+| garbled Cyrillic subtitles | needs AI | converted to UTF-8 |
+| a film that came in parts | needs AI | joined into one file |
+| release-group track names, Russian tracks not first | needs AI | named and reordered while the file is remuxed anyway |
+| a plausible but wrong Jellyfin match | needs AI | the audit cannot see it; checked while fixing |
+| the owner's note on the page | not offered | a correction, usually the real title |
+
+Nothing ever waits for an answer: the AI doctor decides and says how sure it is, and anything the
+owner should know is a warning on the item.
+
+The app keeps the same list as `BASIC_FIXES` in `features/library/models.py`, and a test keeps the
+two in step. The health page marks each problem in its guide as automatic or "needs AI", and
+without a token it offers "Fix this" only where the scripts can help and hides the note box and the
+token spend.
+
 ## What gets fixed without asking
 
-After a check the app queues a fix for every item that has a `fix` finding, or one of the lossless
-`review` ones (`default-audio`, `untagged-audio`, `untagged-subs`, `extras-folder`). Items that are
-still downloading or gone are skipped.
+After a check the app queues a fix for every item the current mode fixes on its own. With AI, that
+is every item with a `fix` finding or one of the lossless `review` ones (`default-audio`,
+`untagged-audio`, `untagged-subs`, `extras-folder`); without, every item with a basic problem.
+Items that are still downloading or gone are skipped.
 
 Each job remembers which problems the item had. The same item with the same problems is not queued
 again once a fix has finished, or after two failed runs, so a problem the doctor cannot solve costs
@@ -70,21 +118,31 @@ one run and not one a night. The button ignores that rule.
 ## The report and the owner's note
 
 The worker passes `scripts/media-doctor-report.schema.json` to `claude -p --json-schema`, so a fix
-ends in structured fields (outcome, what was wrong, what changed, what is needed from the owner)
-and not prose. They are stored in `jobs.report_json` and the page renders them; `Report` in
-`models.py` is the same shape and a test keeps the two in step.
+ends in structured fields (outcome, what was wrong, what changed, warnings, how sure the doctor is
+of the title, and the error that stopped it, if any) and not prose. The basic doctor prints the
+same fields in the same JSON shape as `claude -p`. They are stored in `jobs.report_json` and the
+page renders them; `Report` in `models.py` is the same shape and a test keeps the two in step. The
+worker adds the torrents it removed to `torrents_dropped`. A report also says where the item is now
+(`path`); when the doctor renamed or moved it, the queue files the job under the new path, so the
+page and the "tried once" rule follow the item.
 
-`needs_you` is how the doctor asks. The page shows it on the item with a text box. What is typed
-there is stored as the `note` of a new fix job and reaches the agent through the job file.
+The doctor never asks. The page shows a `medium` or `low` title confidence and the warnings on the
+item, with a text box. When the renamed item is clean and no longer listed, the box sits under that
+run's report in the history. What is typed there, usually the real title, is stored as the `note`
+of a new fix job and reaches the agent through the job file.
 
-Findings marked `info` (old containers, unusual codecs, junk files, season-named folders, no
-Russian track) never reach the page. They are for an interactive run of the skill.
+When a run fails, the page shows the real error: the end of `claude`'s or `fix.py`'s stderr, or the
+error the agent reported with the command and path it came from.
+
+Findings marked `info` (old containers and codecs that play everywhere, junk files, season-named
+folders, no Russian track) never reach the page. They are for an interactive run of the skill.
 
 ## What a fix costs
 
 `claude -p --output-format json` reports the tokens used and what they would cost at API list
 prices. The worker stores both with the job and the page shows them per run and for the last 30
-days. The runs are on the subscription, so the price is an estimate of value and not a bill.
+days. The runs are on the subscription, so the price is an estimate of value and not a bill. Basic
+runs cost nothing and show no tokens.
 
 ## Pieces
 
@@ -92,12 +150,12 @@ days. The runs are on the subscription, so the price is an estimate of value and
 | --- | --- |
 | Page, endpoints, queue | `harvester_api/src/harvester_api/features/library/` |
 | Worker | `scripts/media-doctor-worker.sh` |
+| Basic fixes and torrent removal | `.claude/skills/media-doctor/scripts/fix.py` |
 | Worker's side of the queue | `scripts/media-doctor-queue.py` |
 | systemd units | `deploy/systemd/media-doctor*.{path,service,timer}` |
 | Host setup, safe to re-run | `deploy/install-media-doctor.sh` |
 | Download hook | `scripts/torrent-done.sh` |
-| Worker's settings | the stack's `.env`, under "Media doctor" |
-| Worker's Claude token, outside git | `/etc/media-doctor/env` (root, mode 600) |
+| Worker's settings and Claude token | the stack's `.env`, under "Media doctor" |
 
 A job goes `queued` → `running` → `done` or `failed`. A job the worker was killed in the middle of
 is marked failed on the next start. Asking for the same item twice while it waits keeps one job.
@@ -113,31 +171,30 @@ The repo, `MEDIA_ROOT` and `DATA_ROOT` must be outside `/home` and `/root`: the 
 hides both. The script reads paths, `PUID`/`PGID`, `HTTP_PORT` and `MEDIA_DOCTOR_AUDIT_AT` from
 `.env` and writes them into the units, so re-run it after changing any of them.
 
-That creates the `mediadoctor` user, the data folder, `/etc/media-doctor/env`, the shared
-`ffsubsync` venv in `/opt/media-doctor/venv`, a host `transmission-remote`, Claude Code in the
+That creates the `mediadoctor` user, the data folder, the shared `ffsubsync` venv in `/opt/media-doctor/venv`, a host `transmission-remote`, Claude Code in the
 worker's home, and enables `media-doctor.path` and `media-doctor-audit.timer`.
 
-The one manual step is the subscription token. On any machine with a browser:
+That is enough for the basic doctor. For the AI doctor, make a subscription token on any machine
+with a browser:
 
 ```shell
 claude setup-token
 ```
 
-Then on the Pi put it into the env file (`sudo nano /etc/media-doctor/env`):
+Then put it into the stack's `.env` and run `docker compose up -d`, so the page knows AI is on:
 
 ```dotenv
 CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-…
 ```
 
-The token lasts a year. Until it is there, checks work and every fix job fails with
-"no CLAUDE_CODE_OAUTH_TOKEN in the worker's env file".
+The worker reads `.env` on every run. The app gets only `DOCTOR_AI=true`, never the token. The
+token lasts a year; without it, fix jobs run the basic scripts.
 
 ## Billing guard
 
 `ANTHROPIC_API_KEY` outranks the subscription token, and in `-p` mode Claude Code uses it without
-asking. So the script unsets `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` whatever `.env` or
-the env file holds, and it refuses to start a fix without
-`CLAUDE_CODE_OAUTH_TOKEN`. Do not add `--bare` to the worker's command: bare mode ignores the
+asking. So the script unsets `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` whatever `.env` holds,
+and without `CLAUDE_CODE_OAUTH_TOKEN` it runs the basic scripts and never calls Claude. Do not add `--bare` to the worker's command: bare mode ignores the
 subscription token and does not load skills. Auto-update is off for the worker
 (`DISABLE_AUTOUPDATER=1`) so its behaviour changes only when someone updates it on purpose:
 
@@ -162,6 +219,9 @@ Fix jobs run with permission prompts off, so the limits come from the account an
   fix or add a torrent.
 - In an unattended run the skill does only lossless fixes. Whatever a verified fix replaces is
   deleted; no copy is kept.
+- Before every fix the worker removes the item's finished torrents from Transmission
+  (`torrent-remove` without deleting data). A torrent still downloading is left alone. After a
+  basic fix that changed something it asks Jellyfin to rescan before the audit refresh.
 
 ## Operating it
 
@@ -170,7 +230,7 @@ Fix jobs run with permission prompts off, so the limits come from the account an
 | See what the worker did | `journalctl -u media-doctor -e`, or the reports on `/library/health` |
 | Run a check now | the button, or `curl -X POST http://127.0.0.1:$HTTP_PORT/library/audit` |
 | Change the model | `MEDIA_DOCTOR_MODEL=` in `.env` (default `sonnet`) |
-| Change the per-fix time limit | `MEDIA_DOCTOR_FIX_TIMEOUT=` in `.env` (default `6h`) |
+| Change the per-fix time limit | `MEDIA_DOCTOR_FIX_TIMEOUT=` in `.env` (default `30m`) |
 | Move the nightly check | `MEDIA_DOCTOR_AUDIT_AT=` in `.env` (default `04:30`), then re-run the install script |
 | Stop the worker, checks and fixes alike | `sudo systemctl disable --now media-doctor.path` |
 | Stop the nightly check | `sudo systemctl disable --now media-doctor-audit.timer` |
@@ -181,10 +241,11 @@ Fix jobs run with permission prompts off, so the limits come from the account an
 Done by hand on 2026-10-07, as `mediadoctor` inside the unit's sandbox where it mattered: a full
 check through the queue; muxing loose audio into a seeded film, dropping its torrent with
 `transmission-remote -r`; moving a series from `Movies` to `TV_Shows` with
-`--move` and renaming its folder and episodes with `tr-rename.sh`, still seeding.
+`--move` and renaming its folder and episodes with `tr-rename.sh`, still seeding. That way of keeping
+torrents seeding has since been dropped (see the top of this page and #45).
 
-Not yet run: a fix job with Claude itself (needs the token), and the skill's Jellyfin
-`RemoteSearch/Apply` recipe.
+Not yet run: a fix job with Claude itself (needs the token), the skill's Jellyfin
+`RemoteSearch/Apply` recipe, and the basic worker path (`fix.py`) against a real Transmission.
 
 ## Still open
 

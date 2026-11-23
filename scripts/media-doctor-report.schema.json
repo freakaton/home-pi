@@ -2,8 +2,8 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "outcome", "title", "summary", "was", "did", "checked",
-    "left_alone", "needs_you", "torrents_dropped"
+    "outcome", "title", "path", "confidence", "summary", "was", "did", "checked",
+    "left_alone", "warnings", "error", "torrents_dropped"
   ],
   "properties": {
     "outcome": {
@@ -13,6 +13,14 @@
     "title": {
       "type": "string",
       "description": "The item as the library names it now, for example: Perfect Blue (1998)."
+    },
+    "path": {
+      "type": "string",
+      "description": "Where the item is now, relative to the library root: Movies/<file or folder> or TV_Shows/<folder>. The job's own path when nothing was renamed or moved."
+    },
+    "confidence": {
+      "enum": ["", "high", "medium", "low"],
+      "description": "How sure you are that the title names the right film or series, when you chose or changed it. high: the file or the owner's note names it outright. medium: the evidence agrees but something is missing. low: your best guess. Empty when you did not touch the title."
     },
     "summary": {
       "type": "string",
@@ -38,10 +46,14 @@
       "items": {"type": "string"},
       "description": "What you deliberately did not touch and why, one thing per entry."
     },
-    "needs_you": {
+    "warnings": {
       "type": "array",
       "items": {"type": "string"},
-      "description": "Only what stops the item from being finished: one question or decision per entry that the owner can answer in a single line, since the answer comes back as the job's note. Empty when nothing is needed."
+      "description": "What the owner should know but you did not change, one plain sentence each: why you are not sure of the title, an unusual video codec that may not play everywhere, a correction you could not fully verify. Empty when there is nothing."
+    },
+    "error": {
+      "type": "string",
+      "description": "When something in the stack stopped the run (a tool missing, Transmission or Jellyfin not answering, permission denied, disk full): the exact error message, the command or step it came from, and the path. Empty otherwise."
     },
     "torrents_dropped": {
       "type": "array",

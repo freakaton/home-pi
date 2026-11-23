@@ -25,9 +25,12 @@ One `docker-compose.yml`:
 Search goes through the Prowlarr API and streams back over SSE, so a slow indexer can't block the
 page. Grabs go to Transmission RPC with the download directory picked from the Movie / TV toggle.
 
-Finished downloads are checked and, where safe, repaired by the `media-doctor` skill running as
-headless Claude Code on the host; `/library/health` shows the findings. It is optional and needs a
-Claude account. See `docs/media-doctor-automation.md`.
+Finished downloads are checked and, where safe, repaired by the library doctor on the host;
+`/library/health` shows the findings. Without a Claude account it runs plain scripts for the simple
+fixes (default audio track, extras folder, a series filed under films). With
+`CLAUDE_CODE_OAUTH_TOKEN` in `.env` it runs the `media-doctor` skill as headless Claude Code and
+handles the rest. An item the doctor works on stops seeding first. See
+`docs/media-doctor-automation.md`.
 
 ## Running it
 
@@ -45,7 +48,8 @@ Out of the box the library is `./media/{Movies,TV_Shows}` and service state is `
 6. Optional: create a Jellyfin API key, set `JELLYFIN_API_KEY`, and add the two libraries. To
    rescan Jellyfin and queue the doctor after each download, point Transmission's
    `script-torrent-done-filename` at `/scripts/torrent-done.sh`.
-7. Optional: `sudo deploy/install-media-doctor.sh` for the library doctor.
+7. Optional: `sudo deploy/install-media-doctor.sh` for the library doctor, and
+   `CLAUDE_CODE_OAUTH_TOKEN` in `.env` (from `claude setup-token`) for its AI mode.
 
 ### Forcing public DNS
 

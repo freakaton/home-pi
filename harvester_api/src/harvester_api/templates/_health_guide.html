@@ -12,11 +12,13 @@
     ("untagged", ["untagged-audio", "untagged-subs"]),
     ("extras", ["extras-folder"]),
     ("doubtful_place", ["misplaced"]),
+    ("encoding", ["video-codec"]),
     ("absent", ["jellyfin-missing", "no-video", "missing", "incomplete"]),
   ],
 } %}
 <details class="guide">
   <summary>{{ t("health.guide") }}</summary>
+  {% if not health.ai %}<p class="basic-mode">{{ t("health.guide.basic") }}</p>{% endif %}
   {% for severity, entries in guide.items() %}
   <section class="is-{{ severity }}">
     <h3><span class="sev">{{ t("health.group." ~ severity) }}</span></h3>
@@ -25,7 +27,9 @@
       {% for key, codes in entries %}
       <li>
         {{ t("health.guide." ~ severity ~ "." ~ key) }}
-        {%- if codes | select("in", lossless_review_codes) | list %} <b class="auto">{{ t("health.guide.auto") }}</b>{% endif %}
+        {%- if codes | select("in", health.warning_codes) | list %} <b class="ai-only">{{ t("health.guide.shown") }}</b>
+        {%- elif codes | select("in", health.automatic[severity]) | list %} <b class="auto">{{ t("health.guide.auto") }}</b>
+        {%- elif not health.ai %} <b class="ai-only">{{ t("health.guide.ai_only") }}</b>{% endif %}
         <span class="codes">{{ codes | join(" · ") }}</span>
       </li>
       {% endfor %}

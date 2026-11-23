@@ -26,13 +26,36 @@
 {% endif %}
 {%- endmacro %}
 
+{% macro errors(job) -%}
+{% set details = job.details %}
+{% for error in [job.error, details.error if details else ""] if error %}<p class="job-error">{{ error }}</p>{% endfor %}
+{%- endmacro %}
+
+{% macro flag(job) -%}
+{% set details = job.details %}
+{%- if job.error or (details and details.error) %}<span class="sev is-fix">{{ t("health.error") }}</span>
+{%- elif details and (details.warnings or details.confidence in ("medium", "low")) %}<span class="sev is-review">{{ t("health.warning") }}</span>
+{%- endif %}
+{%- endmacro %}
+
+{% macro doubt(details) -%}
+{% if details and details.confidence in ("medium", "low") %}<p class="doubt">{{ t("health.confidence." ~ details.confidence) | replace("{title}", details.title) }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro hint(path) -%}
+<form class="hint" data-hint="{{ path }}">
+  <input type="text" name="note" maxlength="500" autocomplete="off" placeholder="{{ t("health.hint.placeholder") }}" aria-label="{{ t("health.hint.placeholder") }}">
+  <button class="btn" type="submit">{{ t("health.hint.send") }}</button>
+</form>
+{%- endmacro %}
+
 {% macro report(job) -%}
 {% set details = job.details %}
 {% if details %}
 <div class="report">
   <p class="report-summary">{{ details.summary }}</p>
   <dl class="kv">
-    {{ report_part("needs_you", details.needs_you) }}
+    {{ report_part("warnings", details.warnings) }}
     {{ report_part("was", details.was) }}
     {{ report_part("did", details.did) }}
     {{ report_part("checked", details.checked) }}
@@ -85,6 +108,7 @@
 {% endif %}
 
 {% if health.history %}
+{% set flagged = health.items | map(attribute="path") | list %}
 <section class="panel history">
   <h2>{{ t("health.history") }}</h2>
   <table class="history-table">
@@ -109,7 +133,7 @@
           </button>
         </th>
         <td>
-          {% if details and details.needs_you %}<span class="sev is-review">{{ t("health.needs_you") }}</span>{% endif %}
+          {{ flag(job) }}
           {{ outcome(job) }}
         </td>
         <td class="meta">{% if job.finished_at %}{{ when(job.finished_at) }}{% endif %}</td>
@@ -119,8 +143,12 @@
       </tr>
       <tr class="job-report" id="job-{{ job.id }}-report" hidden>
         <td colspan="6">
-          {% if job.error %}<p class="job-error">{{ job.error }}</p>{% endif %}
-          {% if job.kind == "fix" %}{{ report(job) }}{% endif %}
+          {{ errors(job) }}
+          {% if job.kind == "fix" %}
+          {{ doubt(details) }}
+          {% if health.ai and details and details.confidence in ("medium", "low") and job.path not in flagged %}{{ hint(job.path) }}{% endif %}
+          {{ report(job) }}
+          {% endif %}
           {% if job.cost_usd is not none %}
           <p class="meta usage">
             {{ fill(t("health.usage"), {
@@ -142,6 +170,7 @@
   {% if health.earlier %}
   <p class="meta more"><a href="?history=all">{{ t("health.history_all") | replace("{n}", health.earlier | string) }}</a></p>
   {% endif %}
+  {% if health.ai %}
   <p class="meta spend">
     {% if health.spend.runs %}
     <b>{{ fill(t("health.spend"), {
@@ -153,6 +182,7 @@
     {% endif %}
     {{ t("health.spend_note") }}
   </p>
+  {% endif %}
 </section>
 {% endif %}
 
@@ -167,7 +197,7 @@
     <li class="item is-{{ item.severity }}">
       <div class="item-head">
         <span class="item-name">{{ item.name }}</span>
-        {% if item.fixable and (busy or not last) %}
+        {% if item.fixable_by(ai=health.ai) and (busy or not last) %}
         <button class="btn" type="button" data-fix="{{ item.path }}"{% if busy %} disabled{% endif %}>
           {{ t("health.fix_pending") if busy else t("health.fix") }}
         </button>
@@ -195,18 +225,16 @@
           {{ t("health.visit") }} {{ when(last.finished_at) }} &middot; {{ outcome(last) }}
           {%- if last.id in reports %} &middot; <a href="#job-{{ last.id }}">{{ t("health.visit.report") }}</a>{% endif %}
         </p>
-        {% if last.error %}<p class="job-error">{{ last.error }}</p>{% endif %}
-        {% if details and details.needs_you %}
-        <p class="needs-title">{{ t("health.report.needs_you") }}</p>
-        <ul class="needs">{% for question in details.needs_you %}<li>{{ question }}</li>{% endfor %}</ul>
-        {% else %}
-        <p class="stuck">{{ t("health.stuck") }}</p>
+        {{ errors(last) }}
+        {{ doubt(details) }}
+        {% if details and details.warnings %}
+        <ul class="warnings">{% for warning in details.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
         {% endif %}
-        {% if item.fixable %}
-        <form class="hint" data-hint="{{ item.path }}">
-          <input type="text" name="note" maxlength="500" autocomplete="off" placeholder="{{ t("health.hint.placeholder") }}" aria-label="{{ t("health.hint.placeholder") }}">
-          <button class="btn" type="submit">{{ t("health.hint.send") }}</button>
-        </form>
+        {% if health.ai and item.fixable %}
+        <p class="stuck">{{ t("health.stuck") }}</p>
+        {{ hint(item.path) }}
+        {% elif not health.ai and item.needs_ai %}
+        <p class="stuck">{{ t("health.stuck_basic") }}</p>
         {% endif %}
       </div>
       {% endif %}

@@ -38,39 +38,17 @@ curl -sG "https://api.themoviedb.org/3/search/movie" --data-urlencode "query=The
 
 Use `search/tv` with `first_air_date_year` for series. When the file name does not say what the
 title is, look inside before searching: the `title` tag (`ffprobe -show_entries format_tags=title`),
-the duration, the audio languages, the episode count. If it is still not clear, ask — a confident
-wrong rename is worse than an unmatched item.
+the duration, the audio languages, the episode count. If it is still not clear, take the most likely
+match, give it `low` confidence and say in the warnings what makes you unsure (SKILL.md, "Identity
+is yours to decide").
 
 ## Renaming
 
-Check the audit's torrent id first.
-
-**Seeded** — let Transmission do it, so the torrent follows:
-
-```bash
-T="transmission-remote 127.0.0.1:9091"
-R=.claude/skills/media-doctor/scripts/tr-rename.sh   # from the repo root
-$T -t ID -f                                            # the torrent's own file paths
-$R ID "Old.Release.Name" "Title (Year)"                # rename the top folder or file
-$R ID "Title (Year)/ep01.mkv" "Show S01E01.mkv"        # a file inside, after the folder rename
-$T -t ID --move "/media/TV_Shows/Show Name (Year)"  # move the torrent under another folder
-```
-
-The host's `transmission-remote` is 3.00 and has no rename option, so `tr-rename.sh` calls the RPC
-directly. Its second argument is the path inside the torrent, starting with the torrent's name; the
-third is a bare name, not a path. It prints Transmission's verdict and fails on anything but
-`success` (a wrong path comes back as `Invalid argument`). Rename the top folder first: the paths of
-the files inside change with it. After each change confirm with `$T -t ID -f` and `ls` that both
-Transmission and the disk agree, and that `$T -t ID -i` still says 100% — if it drops, run
-`$T -t ID -v` to re-verify. Torrent ids are renumbered when Transmission restarts; take the id from
-a fresh audit or `$T -l`, not from memory. Transmission runs in a container that sees `$MEDIA_ROOT` as `/media`: give `--move`
-a `/media/…` path, and read the host path as `$MEDIA_ROOT` plus what follows `/media`.
-
-**Not seeded** — plain `mv`.
+Plain `mv`. Nothing is kept seeding (SKILL.md, "Torrents"), so there is nothing to keep in step
+with Transmission.
 
 A film in its own folder with nothing else worth keeping becomes a flat file: move the video up to
-`Movies/Title (Year).mkv`. For a seeded single-file-in-a-folder torrent, renaming the folder is
-enough; do not flatten it, since the folder is part of the torrent.
+`Movies/Title (Year).mkv`.
 
 ## In the wrong library
 
@@ -84,13 +62,13 @@ The audit marks it `fix` when the evidence is plain (numbered episode files, or 
 videos in one folder, under `Movies`) and
 `review` when it is a guess: a single unnumbered video in `TV_Shows` is usually a film, but can be
 a one-off special or the first episode of something. Settle a `review` by looking the title up on
-TMDB (`search/movie` and `search/tv`) and by the runtime; ask only if both come back plausible.
+TMDB (`search/movie` and `search/tv`) and by the runtime. If both come back plausible, go by the
+runtime and the episode count and mark the title `medium` or `low`.
 
-Moving is lossless and keeps seeding:
+Moving is lossless:
 
 ```bash
-$T -t ID --move /media/TV_Shows                    # seeded: Transmission moves its own data
-mv "$MEDIA_ROOT/Movies/Item" "$MEDIA_ROOT/TV_Shows/"  # not seeded
+mv "$MEDIA_ROOT/Movies/Item" "$MEDIA_ROOT/TV_Shows/"
 ```
 
 Both libraries are on the same disk, so this is instant. Then give it the shape its new library
@@ -99,7 +77,7 @@ expects, because a bare move only trades one problem for another:
 - Series arriving in `TV_Shows`: a top-level `Show Name (Year)/` folder with the episodes under
   it. If the show already has a folder there, move this season into it rather than creating a
   second one (see "One show in several folders").
-- Film arriving in `Movies`: a flat `Title (Year).mkv`, or the renamed folder if it is seeded.
+- Film arriving in `Movies`: a flat `Title (Year).mkv`.
 
 After the rescan the item should appear in the right library, and its stale entry in the other one
 should be gone — check both with the audit.
@@ -137,11 +115,9 @@ run — trigger it and re-audit. On an older item it means Jellyfin cannot treat
 `series-split`: each top-level folder under `TV_Shows` becomes its own series record, and no TMDB
 id merges them. Only the directory layout does.
 
-Make one `TV_Shows/Show Name (Year)/` and move every season under it. Seeded seasons move with
-`--move` (their folder keeps its release name, which is fine); unseeded ones with `mv`, renamed to
-`Season NN`. A season pack that is a torrent of loose episode files with no folder of its own
-cannot be nested without renaming every file through Transmission — do it, or leave that torrent
-and say why.
+Make one `TV_Shows/Show Name (Year)/` and move every season under it with `mv`, renamed to
+`Season NN`. A season pack of loose episode files with no folder of its own goes into a new
+`Season NN` folder.
 
 Afterwards check the series actually has seasons — a restructure can leave a record with
 `ChildCount: 0` that Infuse reports as "unexpected server response":
@@ -161,7 +137,8 @@ skips it. Rename to `Show Name S01E02.mkv`, keeping any episode title after it. 
 numbering from what is there — a bare `02`, `Ep 2`, `Серия 2`, absolute numbering across seasons —
 and check the episode count against TMDB's season
 (`/3/tv/<id>/season/<n>` → `.episodes | length`). When the counts disagree (double episodes, a
-different broadcast order, specials mixed in), ask rather than force a mapping.
+different broadcast order, specials mixed in), map by TMDB's episode runtimes and titles, file
+specials under `Season 00`, and say in the warnings which episodes you were unsure of.
 
 Many renames: generate the full old → new list, show it, then apply it with a loop. Do not hand-type
 dozens of commands.
@@ -171,7 +148,7 @@ dozens of commands.
 Jellyfin treats every video in a show folder as an episode unless it sits in a folder named
 `extras`, `specials`, `featurettes`, `trailers`, `interviews`, `shorts`, `scenes`,
 `behind the scenes` or `deleted scenes`. `extras-folder` flags near-misses like `Extra/` or
-`Bonus/`: rename the folder to `extras` (through Transmission if seeded). Loose openings, endings
+`Bonus/`: rename the folder to `extras`. Loose openings, endings
 and samples in the season folder go into `extras/` too.
 
 ## After any rename
