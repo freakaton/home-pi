@@ -5,22 +5,26 @@ Infuse handle it badly or not at all. The goal is one MKV per film (or per episo
 original MPEG-2 video and AC-3/DTS audio copied untouched, subtitles with correct colours, chapters
 and language tags.
 
-The Pi has ffmpeg 5.1 and mkvtoolnix, and nothing DVD-specific (`lsdvd`, `dvdbackup`, `mplayer` are
+The doctor's container has ffmpeg 7.1, mkvtoolnix and 7-Zip, and nothing DVD-specific (`lsdvd`, `dvdbackup`, `mplayer` are
 absent), so the disc's own index is read by hand.
 
 ## Disc images
 
-Mount read-only and treat the mount as a `VIDEO_TS` folder. Mounting needs root, which the
-unattended worker on the host does not have: there, leave the image and say so in the warnings.
-Once the doctor runs in its own container (#12) the mount is done there, with nothing copied.
+Nothing can be mounted (no root), so unpack the image with 7-Zip into the work directory and treat
+the copy as a `VIDEO_TS` (or `BDMV`) folder. 7-Zip reads ISO 9660 and UDF, so DVD and Blu-ray
+images both work. Look inside first, and check the free space: the copy is as big as what you
+extract.
 
 ```bash
-sudo mkdir -p /mnt/iso && sudo mount -o loop,ro "$IMAGE" /mnt/iso && ls -la /mnt/iso /mnt/iso/VIDEO_TS
+7z l "$IMAGE" < /dev/null | tail -n 30
+df -h "$WORK"
+7z x -y -o"$WORK/disc" "$IMAGE" VIDEO_TS < /dev/null && ls -la "$WORK/disc/VIDEO_TS"
 ```
 
-Unmount when done. An `.iso` is not necessarily a DVD-Video — look inside before planning. A small
-image may be a data disc of ordinary video files, in which case copy them out and handle them as
-normal files.
+An `.iso` is not necessarily a DVD-Video. A small image may be a data disc of ordinary video
+files, in which case extract them and handle them as normal files. Once the converted file is
+verified, the image is what it replaces: delete it, and the unpacked copy with the work directory.
+`.mdf` and `.nrg` images may not open; then leave them and say so in the warnings.
 
 ## Recipe
 

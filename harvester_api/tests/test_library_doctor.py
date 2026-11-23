@@ -282,7 +282,7 @@ def test_a_job_cut_short_is_marked_failed_when_the_worker_starts_again(client: T
 @pytest.mark.usefixtures("doctor_dir")
 def test_audit_button_queues_one_audit_job(client: TestClient) -> None:
     client.post("/library/audit")
-    client.post("/library/audit", data={"source": "timer"})
+    client.post("/library/audit")
     [job] = waiting()
     assert (job.kind, job.path, job.source) == ("audit", "", "button")
 

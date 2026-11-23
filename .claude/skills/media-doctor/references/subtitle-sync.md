@@ -23,7 +23,7 @@ $FFS "$FILM" --vad webrtc -i "$WORK/sub.srt" -o "$WORK/sub.synced.srt" 2>&1 | te
 grep -E "score|offset seconds|framerate scale" "$WORK/ffs.log"
 ```
 
-About a minute per two-hour film on the Pi.
+About a minute per two-hour film on a Raspberry Pi 5.
 
 **Always pass `--vad webrtc`.** The default mode (`subs_then_webrtc`) uses a subtitle track embedded
 in the video as its reference if one exists. Checking an embedded subtitle that way compares the
@@ -39,8 +39,8 @@ Reading the result:
 - Offset near ±60 (the search limit) or a scale that is not one of the standard ratios → do not
   trust it. See "Different cut".
 
-If `ffs` is missing, `sudo deploy/install-media-doctor.sh` from the repo rebuilds the venv.
-(needs `gcc` and `python3-dev`, both present).
+`ffs` is part of the `media-doctor` image; if it is missing, the image needs rebuilding
+(`docker compose build media-doctor`), which is the owner's job.
 
 ### A more exact reference
 
@@ -102,7 +102,7 @@ measure, leave the image track as it is and say so in the warnings.
 
 When the film has scenes the subtitle does not know about, no single offset works: the subtitle is
 right up to the extra scene and wrong after it. ffsubsync cannot split a subtitle, and `alass`,
-which can, is not installed (no arm64 build, no Rust toolchain on the Pi).
+which can, is not installed (no arm64 build, no Rust toolchain in the image).
 
 Confirm it by measuring halves: split the subtitle file at its midpoint, run each half through
 ffsubsync with `--no-fix-framerate`. Two clearly different offsets mean a different cut.

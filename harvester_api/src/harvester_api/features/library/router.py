@@ -68,8 +68,8 @@ def library_doctor(
 
 
 @router.post("/audit")
-def library_audit(source: Annotated[Literal["button", "timer"], Form()] = "button") -> Job:
-    return doctor.enqueue("audit", source)
+def library_audit() -> Job:
+    return doctor.enqueue("audit", "button")
 
 
 @router.post("/autofix")

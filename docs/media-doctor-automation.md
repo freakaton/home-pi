@@ -1,11 +1,11 @@
-# Running media-doctor unattended on the Pi
+# Running media-doctor unattended
 
-The `media-doctor` skill (`.claude/skills/media-doctor/`) checks and repairs library items. On the
-Pi it runs without the laptop:
+The `media-doctor` skill (`.claude/skills/media-doctor/`) checks and repairs library items. It runs
+in its own container, `media-doctor`, next to the rest of the stack:
 
 1. **After every download** — the torrent-done hook queues a fix job for the finished item.
-2. **After every check** — a full check runs nightly at 04:30 and from the "Check the library now"
-   button on `/library/health` ("Library Doctor"). When it finishes, every item the doctor can fix
+2. **After every check** — a full check runs from the "Check the library now" button on
+   `/library/health` ("Library Doctor"). When it finishes, every item the doctor can fix
    losslessly is queued on its own.
 3. **By hand** — the page lists what the last check found; "Fix this" asks the doctor to try an
    item it would not touch on its own. An item the doctor could not finish, or whose title it
@@ -25,12 +25,12 @@ the fix changes.
 ```text
 torrent finishes ─► scripts/torrent-done.sh ─┐
 "Fix this" on /library/health ───────────────┼─► harvester-api adds a row to the jobs table
-media-doctor-audit.timer (nightly check) ────┤   in data/media-doctor/doctor.db and touches
+"Check the library now" ─────────────────────┤   in data/media-doctor/doctor.db and touches
 a finished check (POST /library/autofix) ────┘   data/media-doctor/wake
                                                                        │
-                                                     media-doctor.path (systemd, on the host)
+                        media-doctor container: scripts/media-doctor-watch.sh sees `wake`
                                                                        │
-                              media-doctor.service ─► scripts/media-doctor-worker.sh, one job at a time
+                                           scripts/media-doctor-worker.sh, one job at a time
           audit job: audit.py --json      fix job: fix.py drop-torrent, then
                                                    fix.py run (basic) or claude -p "/media-doctor …" (AI)
                                                                        │
@@ -39,12 +39,14 @@ a finished check (POST /library/autofix) ────┘   data/media-doctor/wak
                                               /library/health reads doctor.db
 ```
 
-The app never runs ffmpeg and never mounts the library. It and the worker share one SQLite file
-through `$DATA_ROOT/data` (`/data` in the container). All work on media happens on the host.
+The app never runs ffmpeg and never mounts the library. It and the doctor share one SQLite file
+through `$DATA_ROOT/data` (`/data` in both containers). All work on media happens in the doctor's
+container, which sees the library at `/media` like Transmission and Jellyfin, so a path means the
+same thing everywhere.
 
-The containers see the library at `/media`, the host at `MEDIA_ROOT`. The app stores `/media/…`
-paths; the worker turns a job's path into the host one before the fix and the audit's host paths
-into `/media/…` ones before saving them.
+The watch loop checks for `wake` every few seconds and runs the worker, which removes `wake` and
+works through the queue until it is empty. On start it runs the worker once, so jobs queued while
+the container was down are not lost, and a job it was killed in the middle of is marked failed.
 
 ## The database
 
@@ -61,9 +63,7 @@ sqlite3 "$DATA_ROOT/data/media-doctor/doctor.db" \
   "SELECT finished_at, status, path, cost_usd FROM jobs WHERE kind = 'fix' ORDER BY finished_at DESC LIMIT 20"
 ```
 
-The file is written by two users: the container (`PUID`) and `mediadoctor`, both in the `PGID`
-group, so it has to stay group-writable. SQLite creates files as 644 whatever the umask, so
-the app sets the mode when it creates the file and the install script sets it again.
+Both containers run as `PUID:PGID`, so they write the file as the same user.
 
 ## Languages
 
@@ -103,7 +103,7 @@ listening, reading, measuring or looking up a title is left to the AI doctor.
 | `sidecar-subs`, `sidecar-audio` | needs AI | muxed in after a language, charset and sync check |
 | `untagged-audio`, `untagged-subs` | needs AI | language found by listening or reading |
 | `dvd-structure`, `bluray-structure` | needs AI | converted to one MKV; an episode disc is split in disc order and its numbering checked against Jellyfin's episode list |
-| `disc-image` | needs AI | left with a warning: mounting needs root. Converted once the doctor runs in its own container (#12) |
+| `disc-image` | needs AI | unpacked with 7-Zip and converted like a DVD or Blu-ray folder |
 | `episode-unparsed` | needs AI | renumbered and checked against the episodes Jellyfin knows; specials go to `Season 00` |
 | `jellyfin-unmatched`, `series-split`, `series-empty`, `misplaced` marked `review` | shown as a problem, needs AI | the title is worked out from names, tags, runtime, languages and a Jellyfin title lookup, renamed and matched, with a confidence |
 | `jellyfin-missing` | shown, nothing to do | rescan; on an old item, the reason Jellyfin skips it is fixed |
@@ -136,7 +136,7 @@ Items that are still downloading or gone are skipped.
 
 Each job remembers which problems the item had. The same item with the same problems is not queued
 again once a fix has finished, or after two failed runs, so a problem the doctor cannot solve costs
-one run and not one a night. The button ignores that rule.
+one run and not one after every check. The button ignores that rule.
 
 ## The report and the owner's note
 
@@ -172,11 +172,12 @@ runs cost nothing and show no tokens.
 | Piece | Path |
 | --- | --- |
 | Page, endpoints, queue | `harvester_api/src/harvester_api/features/library/` |
+| Image | `harvester_api/Dockerfile`, target `doctor` |
+| Container | `media-doctor` in `docker-compose.yml` |
+| Watch loop, the container's command | `scripts/media-doctor-watch.sh` |
 | Worker | `scripts/media-doctor-worker.sh` |
 | Basic fixes and torrent removal | `.claude/skills/media-doctor/scripts/fix.py` |
 | Worker's side of the queue | `scripts/media-doctor-queue.py` |
-| systemd units | `deploy/systemd/media-doctor*.{path,service,timer}` |
-| Host setup, safe to re-run | `deploy/install-media-doctor.sh` |
 | Download hook | `scripts/torrent-done.sh` |
 | Worker's settings and Claude token | the stack's `.env`, under "Media doctor" |
 
@@ -185,17 +186,10 @@ is marked failed on the next start. Asking for the same item twice while it wait
 
 ## Setting it up
 
-```shell
-ssh <your-host>
-cd <the repo> && sudo deploy/install-media-doctor.sh
-```
-
-The repo, `MEDIA_ROOT` and `DATA_ROOT` must be outside `/home` and `/root`: the worker's sandbox
-hides both. The script reads paths, `PUID`/`PGID`, `HTTP_PORT` and `MEDIA_DOCTOR_AUDIT_AT` from
-`.env` and writes them into the units, so re-run it after changing any of them.
-
-That creates the `mediadoctor` user, the data folder, the shared `ffsubsync` venv in `/opt/media-doctor/venv`, a host `transmission-remote`, Claude Code in the
-worker's home, and enables `media-doctor.path` and `media-doctor-audit.timer`.
+Nothing to install: `docker compose up -d --build` builds and starts `media-doctor` with the rest
+of the stack. Its image is the app's Python base plus ffmpeg, mkvtoolnix, ffsubsync (in
+`/opt/media-doctor/venv`), 7-Zip, jq, sqlite3, transmission-remote and Claude Code. Claude Code and
+ffsubsync are pinned by `CLAUDE_CODE_VERSION` and `FFSUBSYNC_VERSION` in the Dockerfile.
 
 That is enough for the basic doctor. For the AI doctor, make a subscription token on any machine
 with a browser:
@@ -204,35 +198,35 @@ with a browser:
 claude setup-token
 ```
 
-Then put it into the stack's `.env` and run `docker compose up -d`, so the page knows AI is on:
+Then put it into the stack's `.env` and run `docker compose up -d`:
 
 ```dotenv
 CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-…
 ```
 
-The worker reads `.env` on every run. The app gets only `DOCTOR_AI=true`, never the token. The
-token lasts a year; without it, fix jobs run the basic scripts.
+Only `media-doctor` gets the token. The app gets only `DOCTOR_AI=true`, so the page knows AI is on.
+The token lasts a year; without it, fix jobs run the basic scripts.
 
 ## Billing guard
 
 `ANTHROPIC_API_KEY` outranks the subscription token, and in `-p` mode Claude Code uses it without
 asking. So the script unsets `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` whatever `.env` holds,
 and without `CLAUDE_CODE_OAUTH_TOKEN` it runs the basic scripts and never calls Claude. Do not add `--bare` to the worker's command: bare mode ignores the
-subscription token and does not load skills. Auto-update is off for the worker
-(`DISABLE_AUTOUPDATER=1`) so its behaviour changes only when someone updates it on purpose:
-
-```shell
-sudo -u mediadoctor -H /var/lib/media-doctor/.local/bin/claude update
-```
+subscription token and does not load skills. Auto-update is off in the image
+(`DISABLE_AUTOUPDATER=1`), so Claude Code changes only when `CLAUDE_CODE_VERSION` in the Dockerfile
+does.
 
 ## What the worker may do
 
-Fix jobs run with permission prompts off, so the limits come from the account and the unit:
+Fix jobs run with permission prompts off, so the limits come from the container:
 
-- `mediadoctor` has no sudo and no docker, and is in the library owner's group only for
-  library write access.
-- The unit mounts everything read-only except `MEDIA_ROOT`, `DATA_ROOT` (which holds
-  `data/media-doctor`) and the worker's home. It cannot edit the repo, the skill or the hook.
+- It runs as `PUID:PGID`, the library owner, at half the CPU weight of the other services, with every capability dropped, `no-new-privileges`, no
+  docker socket and no published ports.
+- Its root filesystem is read-only. It can write only to the library (`/media`), the app's data
+  folder (`/data`, which holds `media-doctor/` and Claude Code's home in `media-doctor/home`) and a
+  `/tmp` in memory. It cannot edit the scripts, the skill or the hook.
+- It gets only the `.env` values it uses: the Jellyfin key, the Claude token and the
+  `MEDIA_DOCTOR_*` settings.
 - The endpoint accepts only a top-level entry of `Movies` or `TV_Shows`; the button additionally
   requires the path to be in the latest check. The worker checks the shape again and that the path
   exists.
@@ -250,14 +244,12 @@ Fix jobs run with permission prompts off, so the limits come from the account an
 
 | To | Do |
 | --- | --- |
-| See what the worker did | `journalctl -u media-doctor -e`, or the reports on `/library/health` |
+| See what the worker did | `docker compose logs media-doctor`, or the reports on `/library/health` |
 | Run a check now | the button, or `curl -X POST http://127.0.0.1:$HTTP_PORT/library/audit` |
-| Change the model | `MEDIA_DOCTOR_MODEL=` in `.env` (default `sonnet`) |
-| Change the per-fix time limit | `MEDIA_DOCTOR_FIX_TIMEOUT=` in `.env` (default `30m`) |
-| Move the nightly check | `MEDIA_DOCTOR_AUDIT_AT=` in `.env` (default `04:30`), then re-run the install script |
-| Stop the worker, checks and fixes alike | `sudo systemctl disable --now media-doctor.path` |
-| Stop the nightly check | `sudo systemctl disable --now media-doctor-audit.timer` |
-| Pick up changed unit files | re-run the install script |
+| Change the model | `MEDIA_DOCTOR_MODEL=` in `.env` (default `sonnet`), then `docker compose up -d` |
+| Change the per-fix time limit | `MEDIA_DOCTOR_FIX_TIMEOUT=` in `.env` (default `30m`), then `docker compose up -d` |
+| Stop the worker, checks and fixes alike | `docker compose stop media-doctor`; jobs wait in the queue |
+| Run the skill by hand | `docker exec -it media-doctor claude`, or see "Running commands" in the skill |
 
 ## What has been run for real
 

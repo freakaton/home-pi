@@ -26,11 +26,7 @@ def stamp(moment: datetime) -> str:
 
 
 def _prepare(db: sqlite3.Connection, path: Path) -> None:
-    fresh = path.stat().st_size == 0
     db.executescript(SCHEMA)
-    if fresh:
-        # the host worker is another user of the same group and writes here too
-        path.chmod(0o664)
     _ready.add(path)
 
 

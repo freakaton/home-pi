@@ -3,15 +3,15 @@
 ## Layout
 
 - `pyproject.toml`, `uv.lock`: the one Python project for the repo, with all tool settings.
-- `harvester_api/`: the web app (FastAPI, Jinja/HTMX). Code is split into layers that only import
+- `harvester_api/`: the web app (FastAPI, Jinja/HTMX). Its Dockerfile also builds the media-doctor
+  image (`target: doctor`). Code is split into layers that only import
   downwards: `domain` at the bottom, `integrations` and `web` beside each other above it, `features`
   on top. `tests/test_layering.py` enforces it.
 - `harvester_api/src/harvester_api/features/<name>/`: one folder per feature (`search`, `library`,
   `home`), each with its own router.
 - `.claude/skills/media-doctor/`: the skill that checks and repairs library items, plus
   `scripts/audit.py`, its read-only checker.
-- `scripts/`: the Transmission download hook and the media-doctor worker and queue.
-- `deploy/`: host-side install script and systemd units for the media-doctor worker.
+- `scripts/`: the Transmission download hook and the media-doctor worker, its watch loop and queue.
 
 ## Checks
 

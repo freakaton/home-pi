@@ -27,11 +27,13 @@ One `docker-compose.yml`:
   Cloudflare challenge (tag them `flaresolverr` in Prowlarr)
 - **transmission**: `lscr.io/linuxserver/transmission`
 - **jellyfin**: `lscr.io/linuxserver/jellyfin`
+- **media-doctor**: checks and repairs library items; built from the same Dockerfile as
+  harvester-api, with ffmpeg, mkvtoolnix, ffsubsync, 7-Zip and Claude Code
 
 Search goes through the Prowlarr API and streams back over SSE, so a slow indexer can't block the
 page. Grabs go to Transmission RPC with the download directory picked from the Movie / TV toggle.
 
-Finished downloads are checked and, where safe, repaired by the library doctor on the host;
+Finished downloads are checked and, where safe, repaired by the library doctor in its own container;
 `/library/health` shows the findings. Without a Claude account it runs plain scripts for the simple
 fixes (default audio track, extras folder, a series filed under films). With
 `CLAUDE_CODE_OAUTH_TOKEN` in `.env` it runs the `media-doctor` skill as headless Claude Code and
@@ -55,8 +57,8 @@ Out of the box the library is `./media/{Movies,TV_Shows}` and service state is `
 6. Optional: create a Jellyfin API key, set `JELLYFIN_API_KEY`, and add the two libraries. To
    rescan Jellyfin and queue the doctor after each download, point Transmission's
    `script-torrent-done-filename` at `/scripts/torrent-done.sh`.
-7. Optional: `sudo deploy/install-media-doctor.sh` for the library doctor, and
-   `CLAUDE_CODE_OAUTH_TOKEN` in `.env` (from `claude setup-token`) for its AI mode.
+7. Optional: `CLAUDE_CODE_OAUTH_TOKEN` in `.env` (from `claude setup-token`) for the library
+   doctor's AI mode, then `docker compose up -d`.
 
 ### Forcing public DNS
 

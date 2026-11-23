@@ -34,6 +34,16 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
 - Every language the app and the doctor know is in one file, `domain/languages.json`: its codes and
   its name in each UI language. The app refuses to start with a language code that is not there.
 - `UI_LANGUAGE` picks the page's language from `web/i18n/locales`; only `en` exists so far.
+- The media doctor runs in its own container, `media-doctor`, built from the app's Dockerfile with
+  ffmpeg, mkvtoolnix, ffsubsync, 7-Zip and Claude Code, so it works on any Docker host with no host
+  setup. `deploy/install-media-doctor.sh` and the systemd units are gone. The container runs as the
+  library owner with a read-only root filesystem, no capabilities and no docker socket.
+- The media doctor converts disc images (ISO) by unpacking them with 7-Zip.
+
+### Removed
+
+- The nightly library check and `MEDIA_DOCTOR_AUDIT_AT`. The doctor runs on its own only after a
+  download; a full check runs from "Check the library now".
 
 ### Migration
 
@@ -56,10 +66,19 @@ for id in $(transmission-remote -l | awk "NR>1 && \$1+0 {print \$1+0}"); do
 done'
 ```
 
-If the media doctor is installed, re-run `sudo deploy/install-media-doctor.sh` so its units pick up
-the paths. Move `CLAUDE_CODE_OAUTH_TOKEN` from `/etc/media-doctor/env` into `.env` and run
-`docker compose up -d`. Delete `/etc/media-doctor/env` only after the install script has run: the
-old unit refuses to start without it.
+If the media doctor was installed on the host, move `CLAUDE_CODE_OAUTH_TOKEN` from
+`/etc/media-doctor/env` into `.env`. Then turn off and delete its units and user, and start the
+container:
+
+```shell
+sudo systemctl disable --now media-doctor.path media-doctor-audit.timer
+sudo systemctl stop media-doctor.service
+sudo rm /etc/systemd/system/media-doctor*.{path,service,timer}
+sudo systemctl daemon-reload
+sudo userdel mediadoctor
+sudo rm -rf /var/lib/media-doctor /opt/media-doctor /etc/media-doctor
+docker compose up -d --build
+```
 
 The doctor no longer assumes Russian. To keep the old behaviour, add to `.env` and run
 `docker compose up -d`:

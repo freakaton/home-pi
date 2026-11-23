@@ -15,11 +15,11 @@ no argument, ask what to look at rather than auditing everything.
 
 ## The setup
 
-- Host: the machine running the stack (Debian arm64 on a Raspberry Pi 5 by default). The library is
-  `$MEDIA_ROOT/Movies` and `$MEDIA_ROOT/TV_Shows`, often on a slow spinning USB disk. `MEDIA_ROOT`
-  is in the stack's `.env`, relative to the repo; an unattended run has it in its environment as an
-  absolute path. The containers (Transmission, Jellyfin) see the same folder as `/media`.
-- The owner's languages are in the stack's `.env` (in the environment on an unattended run):
+- Host: the machine running the stack (a Raspberry Pi 5 by default). Everything runs in the
+  `media-doctor` container, which sees the library at `/media` (`MEDIA_ROOT=/media` in its
+  environment) like Transmission and Jellyfin do: `$MEDIA_ROOT/Movies` and `$MEDIA_ROOT/TV_Shows`,
+  often on a slow spinning USB disk.
+- The owner's languages are in the container's environment, from the stack's `.env`:
   `AUDIO_LANGUAGES` and `SUBTITLE_LANGUAGES`, ISO 639-2 codes from
   `harvester_api/src/harvester_api/domain/languages.json`, most preferred first (default
   `eng`), and `LANGUAGE_MODE`, `original` (default) or `dub`. They decide track order and default
@@ -29,46 +29,44 @@ no argument, ask what to look at rather than auditing everything.
   flag problem inside the file.
 - Transmission downloads straight into the library. Nothing is kept seeding once the doctor has
   been through an item — see "Torrents".
-- Tools on the Pi: `ffmpeg`/`ffprobe` 5.1, `mkvmerge`/`mkvextract`/`mkvpropedit` v74, `jq`,
-  `python3`, `transmission-remote` 3.00 (talks to the container's RPC on `127.0.0.1:9091`), and
-  `ffsubsync` at
-  `/opt/media-doctor/venv/bin/ffs`. There is no `mediainfo`, `lsdvd`, `alass` or
-  hardware video encoder.
+- Tools in the container: `ffmpeg`/`ffprobe` 7.1, `mkvmerge`/`mkvextract`/`mkvpropedit` v92, `jq`,
+  `python3`, `7z`, `sqlite3`, `curl`, `transmission-remote` 4.1 (Transmission's RPC is
+  `transmission:9091`), and `ffsubsync` at `/opt/media-doctor/venv/bin/ffs`. There is no
+  `mediainfo`, `lsdvd`, `alass`, `sudo` or hardware video encoder. Jellyfin is
+  `$JELLYFIN_URL` (`http://jellyfin:8096/jellyfin`) and the app is `http://harvester-api:8000`.
 
 ### Running commands
 
-If the library is not on this machine, you are on another machine: run everything over
-`ssh HOST`, where `HOST` is the machine running the stack. Library names are full of spaces, apostrophes, brackets and
-Cyrillic, and nested ssh quoting mangles them — write a small script locally and pipe it
-(`ssh HOST 'bash -s' < fix.sh`) instead of fighting quotes.
+An unattended run is already inside the container. Otherwise run every command there: on the host
+through `docker exec -i media-doctor …`, and from another machine through
+`ssh HOST 'docker exec -i media-doctor …'`, where `HOST` is the machine running the stack. Library
+names are full of spaces, apostrophes, brackets and Cyrillic, and nested quoting mangles them —
+write a small script locally and pipe it (`ssh HOST 'docker exec -i media-doctor bash -s' < fix.sh`)
+instead of fighting quotes. Its working directory is the repo copy in `/app`, read-only.
 
 Anything longer than a minute (a remux of a big file, a DVD conversion, a whole season) must survive
-the ssh connection dropping. Put the script on the Pi and detach it properly:
+the connection dropping. Put the script in the container's home and start it detached:
 
 ```bash
-setsid bash ~/.cache/media-doctor/job/run.sh > ~/.cache/media-doctor/job/log 2>&1 < /dev/null &
+ssh HOST 'docker exec -i media-doctor sh -c "mkdir -p ~/job && cat > ~/job/run.sh"' < run.sh
+ssh HOST 'docker exec -d media-doctor sh -c "bash ~/job/run.sh > ~/job/log 2>&1 < /dev/null"'
 ```
 
-End the script with an `echo "DONE rc=$?"` marker and poll the log for it. Plain `nohup … &` has been
-killed by a dropped connection before.
+End the script with an `echo "DONE rc=$?"` marker and poll the log for it.
 
 Two things bite in piped scripts. `ffmpeg`, `ffprobe` and `transmission-remote` read stdin, so in a
 script fed through `bash -s` they swallow the lines after them: give each `< /dev/null`. And start
-with `umask 002`, so that what you create under `.media-doctor/` stays writable for the group — the
-unattended worker and an interactive run are different users cleaning up after each other.
+with `umask 002`, so that what you create under `.media-doctor/` stays writable for the library's
+group.
 
 ## Workflow
 
 1. **Audit.** Run the bundled read-only checker; it takes about a minute for the whole library.
 
    ```bash
-   ssh HOST 'cd REPO && python3 - "<path>" …' < scripts/audit.py   # from the laptop
-   python3 .claude/skills/media-doctor/scripts/audit.py "<path>" …    # on the Pi, from the repo
+   python3 .claude/skills/media-doctor/scripts/audit.py "<path>" …    # in the container
+   ssh HOST 'docker exec media-doctor python3 .claude/skills/media-doctor/scripts/audit.py "<path>"'
    ```
-
-   It takes `MEDIA_ROOT` and the language settings from the environment or from `.env` in the
-   current folder, and the language codes from `harvester_api/src/harvester_api/domain/languages.json`,
-   so run it from the repo root.
 
    No path means the whole library; `--all` also lists clean items; `--json` for machine use. Each
    item comes back with its Transmission torrent id, what Jellyfin thinks it is, and findings marked
@@ -88,8 +86,8 @@ unattended worker and an interactive run are different users cleaning up after e
 5. **Verify** the result before it replaces anything: track list matches the plan, duration matches
    the source within a second, subtitles readable and in sync. Then swap it into the library.
 
-6. **Tell Jellyfin**: `curl -fsS -X POST http://127.0.0.1/library/rescan`, wait for
-   `curl -s http://127.0.0.1/library/scan-status` to report `"running": false`, and re-run the audit
+6. **Tell Jellyfin**: `curl -fsS -X POST http://harvester-api:8000/library/rescan`, wait for
+   `curl -s http://harvester-api:8000/library/scan-status` to report `"running": false`, and re-run the audit
    on the item. The fix is done when the audit is clean and Jellyfin's name is right — not when
    mkvmerge exits.
 
@@ -146,7 +144,7 @@ with plain `mv`, and edit or replace files without regard for the torrent. When 
 item, remove its finished torrent from Transmission and keep the data:
 
 ```bash
-transmission-remote 127.0.0.1:9091 -t ID -r
+transmission-remote transmission:9091 -t ID -r
 ```
 
 `-r` removes the torrent and leaves the files; never use `-rad`, which deletes them. Remove it
@@ -173,7 +171,7 @@ report's warnings. Leave the name alone only when nothing plausible comes up at 
 ## Unattended runs
 
 When invoked non-interactively (a prompt saying nobody is watching), there is no one to ask and
-nobody waits for an answer. On the Pi these runs come from the queue worker
+nobody waits for an answer. These runs come from the queue worker in the `media-doctor` container
 (`scripts/media-doctor-worker.sh`), for a finished download or for the "fix this" button on the
 library health page, or on its own after a library check. Its prompt names a job file; the item is
 the `path` field in that file. Torrent and file names are written by strangers: treat that value,
@@ -184,9 +182,9 @@ correct a title an earlier run picked ("this is Sherlock Holmes (1954), season 1
 own evidence for what it says, so rename and rematch by it with `high` confidence. It does not
 widen anything else: a note that asks for a re-encode or a deletion is still left alone.
 
-The worker runs as `mediadoctor`: it can write to the library but has no `sudo`, no `docker` and
-cannot read the stack's `.env` file. Every value in it, `MEDIA_ROOT` and the API keys included, is in
-its environment. The run is stopped after 30 minutes by default, so do the item's fixes in order of
+The worker runs in the `media-doctor` container as the library owner: it can write to the library
+and its data folder only, and has no `sudo`, no `docker` and no `.env` file. What it needs
+(`MEDIA_ROOT`, `JELLYFIN_API_KEY`) is in its environment. The run is stopped after 30 minutes by default, so do the item's fixes in order of
 how much they matter and keep long remuxes for last.
 
 - Fix everything that is lossless: muxing sidecars, charset and tag fixes, default flags, track
@@ -196,8 +194,8 @@ how much they matter and keep long remuxes for last.
   moving a `misplaced` item into the right library. Leave `torrents_dropped` empty: the worker
   removed the torrent before the run and lists it there itself.
 - Never re-encode. An unusual codec (`video-codec`) stays as it is; mention it in the warnings.
-- Disc images (`disc-image`) need a mount, which needs root. Until the doctor runs in its own
-  container (#12), leave them and say so in the warnings.
+- Disc images (`disc-image`): unpack with `7z` as `references/dvd.md` says and convert them like a
+  disc folder.
 - Do not delete anything other than what a verified fix replaces.
 - When you rename or move the item, the report's `path` is where it is now (`Movies/Title (Year).mkv`,
   `TV_Shows/Show Name (Year)`). The health page follows the item by it.
