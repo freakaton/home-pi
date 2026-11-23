@@ -1,6 +1,7 @@
+import asyncio
 import logging
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 import httpx
 from fastapi import FastAPI
@@ -9,7 +10,9 @@ from fastapi.staticfiles import StaticFiles
 from .features.home.router import router as home_router
 from .features.library.router import router as library_router
 from .features.search.router import router as search_router
+from .features.setup.service import run_setup
 from .integrations.jellyfin import JellyfinClient
+from .integrations.jellyfin_setup import JellyfinSetupClient
 from .integrations.prowlarr import ProwlarrClient
 from .integrations.transmission import TransmissionClient
 from .web.templating import STATIC_DIR
@@ -30,7 +33,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         app.state.prowlarr = ProwlarrClient(client)
         app.state.transmission = TransmissionClient(client)
         app.state.jellyfin = JellyfinClient(client)
+        setup = asyncio.create_task(run_setup(app.state.transmission, JellyfinSetupClient(client)))
         yield
+        setup.cancel()
+        with suppress(asyncio.CancelledError):
+            await setup
 
 
 def create_app() -> FastAPI:

@@ -16,12 +16,12 @@ class Settings(BaseSettings):
     ui_language: Lang = DEFAULT_LANG
 
     prowlarr_url: str = "http://prowlarr:9696/prowlarr"
-    prowlarr_api_key: str
 
     transmission_url: str = "http://transmission:9091/transmission/rpc"
 
     jellyfin_url: str = "http://jellyfin:8096/jellyfin"
-    jellyfin_api_key: str = ""
+    jellyfin_admin_user: str = "admin"
+    jellyfin_admin_password: str = "change-me"  # noqa: S105 - the documented default from .env.example
 
     movies_dir: str = "/media/Movies"
     tv_dir: str = "/media/TV_Shows"
@@ -47,4 +47,4 @@ class Settings(BaseSettings):
         return self.doctor_auth != "off"
 
 
-settings = Settings()  # type: ignore[call-arg]
+settings = Settings()

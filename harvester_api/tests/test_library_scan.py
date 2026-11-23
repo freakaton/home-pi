@@ -1,10 +1,11 @@
+from collections.abc import Iterator
 from http import HTTPStatus
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from harvester_api.settings import settings
+from harvester_api import keys
 
 from .conftest import Upstream
 
@@ -16,8 +17,10 @@ def jellyfin_down(_: httpx.Request) -> httpx.Response:
 
 
 @pytest.fixture
-def jellyfin_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "jellyfin_api_key", API_KEY)
+def jellyfin_key() -> Iterator[None]:
+    keys.write_key(keys.JELLYFIN, API_KEY)
+    yield
+    keys.write_key(keys.JELLYFIN, "")
 
 
 def test_rescan_without_a_jellyfin_key_is_refused(client: TestClient) -> None:

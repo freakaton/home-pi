@@ -21,11 +21,11 @@ def test_an_unknown_code_is_refused() -> None:
 
 
 def test_languages_in_env_are_a_comma_separated_list_of_known_codes() -> None:
-    configured = Settings(prowlarr_api_key="", audio_languages="RUS, deu,")  # pyright: ignore[reportArgumentType]
+    configured = Settings(audio_languages="RUS, deu,")  # pyright: ignore[reportArgumentType]
     assert configured.audio_languages == ["rus", "ger"]
 
 
 @pytest.mark.parametrize("field", ["audio_languages", "subtitle_languages", "ui_language"])
 def test_the_app_does_not_start_with_a_language_it_does_not_know(field: str) -> None:
     with pytest.raises(ValidationError):
-        Settings(prowlarr_api_key="", **{field: "xyz"})  # pyright: ignore[reportArgumentType]
+        Settings(**{field: "xyz"})  # pyright: ignore[reportArgumentType]

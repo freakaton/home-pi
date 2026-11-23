@@ -2,6 +2,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 from pydantic.alias_generators import to_pascal
 
+from harvester_api import keys
 from harvester_api.settings import settings
 
 SCAN_TASK_KEY = "RefreshLibrary"
@@ -47,11 +48,14 @@ LIBRARIES = TypeAdapter(list[Library])
 class JellyfinClient:
     def __init__(self, client: httpx.AsyncClient) -> None:
         self._client = client
-        self._headers = {"Authorization": f'MediaBrowser Token="{settings.jellyfin_api_key}"'}
 
     @property
     def configured(self) -> bool:
-        return bool(settings.jellyfin_api_key)
+        return bool(keys.read_key(keys.JELLYFIN))
+
+    @property
+    def _headers(self) -> dict[str, str]:
+        return {"Authorization": f'MediaBrowser Token="{keys.read_key(keys.JELLYFIN)}"'}
 
     async def refresh_library(self) -> None:
         resp = await self._client.post(

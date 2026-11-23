@@ -2,6 +2,7 @@ from dataclasses import asdict, dataclass
 from http import HTTPStatus
 
 import httpx
+from pydantic import BaseModel, Field
 
 from harvester_api.settings import settings
 
@@ -11,7 +12,13 @@ SESSION_HEADER = "X-Transmission-Session-Id"
 @dataclass
 class RpcRequest:
     method: str
-    arguments: dict[str, str]
+    arguments: dict[str, str | bool]
+
+
+class SessionSettings(BaseModel):
+    done_script: str = Field(serialization_alias="script-torrent-done-filename")
+    done_script_enabled: bool = Field(default=True, serialization_alias="script-torrent-done-enabled")
+    incomplete_dir_enabled: bool = Field(default=False, serialization_alias="incomplete-dir-enabled")
 
 
 class TransmissionClient:
@@ -20,11 +27,16 @@ class TransmissionClient:
         self._session_id: str | None = None
 
     async def add_torrent(self, url: str, download_dir: str) -> None:
-        request = RpcRequest(method="torrent-add", arguments={"filename": url, "download-dir": download_dir})
+        await self._call(RpcRequest(method="torrent-add", arguments={"filename": url, "download-dir": download_dir}))
+
+    async def set_session(self, session: SessionSettings) -> None:
+        await self._call(RpcRequest(method="session-set", arguments=session.model_dump(by_alias=True)))
+
+    async def _call(self, request: RpcRequest) -> None:
         resp = await self._rpc(request)
         body = resp.json()
         if body.get("result") != "success":
-            raise RuntimeError(f"transmission rejected torrent-add: {body}")
+            raise RuntimeError(f"transmission rejected {request.method}: {body}")
 
     async def _rpc(self, request: RpcRequest) -> httpx.Response:
         for _ in range(2):

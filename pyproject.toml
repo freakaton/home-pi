@@ -55,6 +55,7 @@ ban-relative-imports = "parents"  # allow `from .x import y`, not `from ..x impo
 [tool.ruff.lint.per-file-ignores]
 "harvester_api/tests/**" = [
     "S101",   # use of assert: pytest tests are built on assert
+    "S105",   # hardcoded password: tests use fake credentials
 ]
 "harvester_api/src/harvester_api/web/i18n/locales/*.py" = [
     "E501",   # line too long: UI strings stay on one line

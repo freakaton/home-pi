@@ -10,6 +10,8 @@ MODEL="${MEDIA_DOCTOR_MODEL:-sonnet}"
 FIX_TIMEOUT="${MEDIA_DOCTOR_FIX_TIMEOUT:-30m}"
 SCAN_SETTLE_SECONDS="${MEDIA_DOCTOR_SCAN_SETTLE_SECONDS:-20}"
 SCAN_WAIT_SECONDS="${MEDIA_DOCTOR_SCAN_WAIT_SECONDS:-1800}"
+JELLYFIN_API_KEY="$(cat "${DATA_DIR:-/data}/keys/jellyfin-api-key" 2>/dev/null || true)"
+export JELLYFIN_API_KEY
 AUDIT="${REPO}/.claude/skills/media-doctor/scripts/audit.py"
 BASIC_FIX="${REPO}/.claude/skills/media-doctor/scripts/fix.py"
 QUEUE="${REPO}/scripts/media-doctor-queue.py"

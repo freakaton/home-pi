@@ -5,6 +5,7 @@ from http import HTTPStatus
 import httpx
 import pytest
 
+from harvester_api import keys
 from harvester_api.integrations.jellyfin import JellyfinClient
 from harvester_api.integrations.prowlarr import ProwlarrClient
 from harvester_api.integrations.transmission import SESSION_HEADER, TransmissionClient
@@ -147,3 +148,17 @@ async def test_prowlarr_searches_one_indexer_for_the_query() -> None:
     assert seen[0].url.params["query"] == "nosferatu"
     assert seen[0].url.params["indexerIds"] == "7"
     assert (hit.title, hit.size_bytes, hit.seeders) == ("Nosferatu 1922", 700, 3)
+
+
+async def test_prowlarr_sends_the_key_stored_after_the_client_was_made() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(HTTPStatus.OK, json=[])
+
+    async with http_client(handler) as http:
+        prowlarr = ProwlarrClient(http)
+        keys.write_key(keys.PROWLARR, "generated-on-first-start")
+        await prowlarr.list_indexers()
+    assert seen[0].headers["X-Api-Key"] == "generated-on-first-start"
