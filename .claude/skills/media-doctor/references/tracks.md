@@ -36,7 +36,7 @@ mkvmerge -o "$WORK/Title (Year).mkv" \
 - Only one audio track should carry the default flag. Clear it on the track that had it
   (`--default-track-flag ID:no` on the main file) when another one takes over.
 - Name tracks for a person choosing from a menu: the studio or voice for dubs ("Дубляж ОРТ",
-  "VO Гаврилов"), the language for originals. File names like `Otlichnica_…_Original_eng.ac3` tell
+  "VO Гаврилов"), the language for originals. File names like `Noch_zhivykh_…_Original_eng.ac3` tell
   you what each one is.
 - Choosing among loose subtitles: when the same text ships as both `.srt` and `.ass`, mux one — the
   `.ass` if it carries real styling (anime typesetting), otherwise the `.srt`. A folder called

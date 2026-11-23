@@ -12,7 +12,7 @@
     },
     "title": {
       "type": "string",
-      "description": "The item as the library names it now, for example: Perfect Blue (1998)."
+      "description": "The item as the library names it now, for example: Night of the Living Dead (1968)."
     },
     "path": {
       "type": "string",

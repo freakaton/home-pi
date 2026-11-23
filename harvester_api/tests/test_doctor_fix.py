@@ -62,7 +62,7 @@ def test_the_page_and_the_scripts_agree_on_what_needs_no_ai() -> None:
 def test_an_unusual_codec_is_a_warning_and_not_work_for_the_ai_doctor(
     library: Path, streams: dict[str, list[audit.Stream]]
 ) -> None:
-    film = touch(library / "Movies" / "Perfect Blue (1997).mkv")
+    film = touch(library / "Movies" / "Charade (1963).mkv")
     streams[film.name] = [audit.Stream("video", "av1", "", "", default=True, pix_fmt="yuv420p"), *RUSSIAN_FIRST[1:]]
     report = fix.repair(film, audit.Context())
     assert report.warnings == ["unusual video codec av1 — may not play on every device."]
@@ -210,7 +210,7 @@ def test_an_extras_folder_is_not_renamed_over_an_existing_one(library: Path) -> 
 def test_the_default_audio_is_switched_in_place(
     library: Path, streams: dict[str, list[audit.Stream]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    film = touch(library / "Movies" / "Perfect Blue (1997).mkv")
+    film = touch(library / "Movies" / "Charade (1963).mkv")
     streams[film.name] = JAPANESE_FIRST
     edits: list[list[str]] = []
 
@@ -223,13 +223,13 @@ def test_the_default_audio_is_switched_in_place(
     report = fix.repair(film, audit.Context())
     assert [command[:2] for command in edits] == [["mkvpropedit", str(film)]]
     assert report.outcome == "fixed"
-    assert report.did == ["Perfect Blue (1997).mkv now starts with the 'rus' audio track."]
+    assert report.did == ["Charade (1963).mkv now starts with the 'rus' audio track."]
 
 
 def test_a_failed_track_edit_is_reported_not_hidden(
     library: Path, streams: dict[str, list[audit.Stream]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    film = touch(library / "Movies" / "Perfect Blue (1997).mkv")
+    film = touch(library / "Movies" / "Charade (1963).mkv")
     streams[film.name] = JAPANESE_FIRST
 
     def failing(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
@@ -273,7 +273,7 @@ def test_only_codecs_that_may_not_play_are_shown_as_a_warning(codec: str, pix_fm
 
 
 def test_only_mkv_files_get_their_tracks_edited(library: Path, streams: dict[str, list[audit.Stream]]) -> None:
-    film = touch(library / "Movies" / "Perfect Blue (1997).mp4")
+    film = touch(library / "Movies" / "Charade (1963).mp4")
     streams[film.name] = JAPANESE_FIRST
     report = fix.repair(film, audit.Context())
     assert report.outcome == "unchanged"
@@ -282,7 +282,7 @@ def test_only_mkv_files_get_their_tracks_edited(library: Path, streams: dict[str
 
 @pytest.mark.usefixtures("streams")
 def test_what_needs_judgment_is_left_for_the_ai_doctor(library: Path) -> None:
-    film = library / "Movies" / "Stranger Than Fiction (2006)"
+    film = library / "Movies" / "His Girl Friday (1940)"
     touch(film / "film.mkv")
     touch(film / "film.rus.srt")
     junk = touch(film / ".DS_Store")
@@ -296,7 +296,7 @@ def test_what_needs_judgment_is_left_for_the_ai_doctor(library: Path) -> None:
 
 @pytest.mark.usefixtures("streams")
 def test_nothing_basic_to_do_says_so(library: Path) -> None:
-    film = library / "Movies" / "Stranger Than Fiction (2006)"
+    film = library / "Movies" / "His Girl Friday (1940)"
     touch(film / "film.mkv")
     touch(film / "film.rus.srt")
     report = fix.repair(film, audit.Context())
