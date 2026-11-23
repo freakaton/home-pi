@@ -10,11 +10,17 @@ starts at this commit.
 
 Only download content you have the right to.
 
+> [!WARNING]
+> There is no login. home-pi is built for a home network you trust: anyone who can open the page
+> can search, start downloads and reach the Transmission and Prowlarr pages. Don't forward
+> `HTTP_PORT` on your router or run it on a public server. To use it away from home, connect to
+> your home network over a VPN such as [Tailscale](https://tailscale.com) or WireGuard.
+
 ## Stack
 
 One `docker-compose.yml`:
 
-- **caddy**: the single entry point on port 80, no app-level auth. Keep it on your LAN.
+- **caddy**: the single entry point, on `HTTP_PORT` (80 by default), with no login.
 - **harvester-api**: FastAPI + Pydantic + Jinja/HTMX
 - **prowlarr**: `lscr.io/linuxserver/prowlarr`, where you add your own indexers
 - **flaresolverr**: `ghcr.io/flaresolverr/flaresolverr`, for Prowlarr indexers that sit behind a
