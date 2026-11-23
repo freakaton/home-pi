@@ -365,6 +365,18 @@ def test_health_page_before_any_audit(client: TestClient) -> None:
     assert "What the doctor looks for" in page.text
 
 
+@pytest.mark.usefixtures("doctor_dir")
+def test_health_guide_names_the_configured_languages(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "audio_languages", ["rus", "eng"])
+    monkeypatch.setattr(settings, "subtitle_languages", ["eng", "jpn"])
+    guide = client.get("/library/health").text
+    assert "no audio or subtitles in your languages (Russian, English, Japanese)" in guide
+    assert "Playback starts in another language" not in guide
+    monkeypatch.setattr(settings, "language_mode", "dub")
+    guide = client.get("/library/health").text
+    assert "one higher on your list (Russian, English)" in guide
+
+
 @pytest.mark.usefixtures("audited")
 def test_health_page_lists_flagged_items_worst_first_in_one_list(client: TestClient) -> None:
     page = client.get("/library/health/panel").text

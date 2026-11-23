@@ -25,6 +25,15 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
   know as warnings. An unusual video codec is shown as a warning and never re-encoded.
 - A failed doctor run shows the real error instead of a fixed phrase, and a fix stops after 30
   minutes by default (`MEDIA_DOCTOR_FIX_TIMEOUT`, was 6 hours).
+- The media doctor follows the languages in `.env` instead of Russian: `AUDIO_LANGUAGES` and
+  `SUBTITLE_LANGUAGES` (ISO 639-2, most preferred first, default `eng`) and `LANGUAGE_MODE`
+  (`original`, the default, or `dub`). The `no-russian` finding is now `no-preferred-language`, and
+  `default-audio` is checked in `dub` mode only.
+- Jellyfin fetches metadata in `METADATA_LANGUAGE` and `METADATA_COUNTRY` (default `en`, `US`);
+  the app sets them on the server and every library before each rescan.
+- Every language the app and the doctor know is in one file, `domain/languages.json`: its codes and
+  its name in each UI language. The app refuses to start with a language code that is not there.
+- `UI_LANGUAGE` picks the page's language from `web/i18n/locales`; only `en` exists so far.
 - The media doctor runs in its own container, `media-doctor`, built from the app's Dockerfile with
   ffmpeg, mkvtoolnix, ffsubsync, 7-Zip and Claude Code, so it works on any Docker host with no host
   setup. `deploy/install-media-doctor.sh` and the systemd units are gone. The container runs as the
@@ -69,4 +78,15 @@ sudo systemctl daemon-reload
 sudo userdel mediadoctor
 sudo rm -rf /var/lib/media-doctor /opt/media-doctor /etc/media-doctor
 docker compose up -d --build
+```
+
+The doctor no longer assumes Russian. To keep the old behaviour, add to `.env` and run
+`docker compose up -d`:
+
+```dotenv
+AUDIO_LANGUAGES=rus,eng
+SUBTITLE_LANGUAGES=rus,eng
+LANGUAGE_MODE=dub
+METADATA_LANGUAGE=ru
+METADATA_COUNTRY=RU
 ```

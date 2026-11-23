@@ -1,6 +1,6 @@
 ---
 name: media-doctor
-description: Check and repair movies and series in the Raspberry Pi media library (Movies and TV_Shows under MEDIA_ROOT) so they play properly and Jellyfin/Infuse show them under the right title. Covers DVD rips (VIDEO_TS / ISO) that should be one MKV, subtitles or audio tracks lying next to the video instead of inside it, subtitles that are out of sync with the picture, garbled Cyrillic subtitles, wrong default or untagged audio/subtitle tracks, films and series Jellyfin cannot match or splits into several entries, a series that landed in Movies or a film in TV_Shows, badly numbered episodes, and containers or codecs that will not play. Use this whenever the user mentions a film or show on the Pi that looks wrong, will not play, has missing / late / early subtitles, starts in the wrong language, appears under the wrong name or poster in Infuse or Jellyfin, asks to check a fresh download or audit the library, or points at a messy torrent folder — even if they never say "fix" or name this skill.
+description: Check and repair movies and series in the Raspberry Pi media library (Movies and TV_Shows under MEDIA_ROOT) so they play properly and Jellyfin/Infuse show them under the right title. Covers DVD rips (VIDEO_TS / ISO) that should be one MKV, subtitles or audio tracks lying next to the video instead of inside it, subtitles that are out of sync with the picture, garbled subtitle text (Cyrillic and other legacy encodings), wrong default or untagged audio/subtitle tracks, films and series Jellyfin cannot match or splits into several entries, a series that landed in Movies or a film in TV_Shows, badly numbered episodes, and containers or codecs that will not play. Use this whenever the user mentions a film or show on the Pi that looks wrong, will not play, has missing / late / early subtitles, starts in the wrong language, appears under the wrong name or poster in Infuse or Jellyfin, asks to check a fresh download or audit the library, or points at a messy torrent folder — even if they never say "fix" or name this skill.
 ---
 
 # Media doctor
@@ -19,6 +19,11 @@ no argument, ask what to look at rather than auditing everything.
   `media-doctor` container, which sees the library at `/media` (`MEDIA_ROOT=/media` in its
   environment) like Transmission and Jellyfin do: `$MEDIA_ROOT/Movies` and `$MEDIA_ROOT/TV_Shows`,
   often on a slow spinning USB disk.
+- The owner's languages are in the container's environment, from the stack's `.env`:
+  `AUDIO_LANGUAGES` and `SUBTITLE_LANGUAGES`, ISO 639-2 codes from
+  `harvester_api/src/harvester_api/domain/languages.json`, most preferred first (default
+  `eng`), and `LANGUAGE_MODE`, `original` (default) or `dub`. They decide track order and default
+  flags; see "What a finished item looks like".
 - Jellyfin is a headless metadata index; Infuse (Apple devices) is the player and shows whatever
   Jellyfin decided. So "wrong title" is a Jellyfin problem and "wrong language" is a
   flag problem inside the file.
@@ -109,8 +114,16 @@ group.
   Jellyfin turns every extra top-level folder into a separate series.
 - Every audio and subtitle track lives inside the file with a language tag and a human track name
   ("Дубляж ОРТ", "VO Гаврилов", "English"), not a release-group string.
-- When several Russian audio variants exist, keep all of them. Russian audio goes first and carries
-  the default flag; the original language stays selectable. Russian subtitles first among subtitles.
+- Every audio variant stays, several dubs in the same language included. Which one plays first
+  depends on `LANGUAGE_MODE`:
+  - `dub`: the first language of `AUDIO_LANGUAGES` the file has goes first and carries the default
+    flag; the original stays selectable.
+  - `original`: the film's own language goes first and carries the default flag. Tell it from track
+    names ("Original"), the release name and where the film comes from, not from track order. When
+    that audio is not in `AUDIO_LANGUAGES`, the first subtitle of `SUBTITLE_LANGUAGES` the file has
+    is on by default.
+- Subtitles follow `SUBTITLE_LANGUAGES` order, the most preferred first. Signs-only tracks sit next
+  to the full track of the same language.
 - Text subtitles are UTF-8. Original video and audio streams are copied, never re-encoded.
 
 Do not rename things that already work. An ugly release name that Jellyfin matched correctly is not

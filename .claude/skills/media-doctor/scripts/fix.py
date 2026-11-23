@@ -16,7 +16,6 @@ DEFAULT_AUDIO = ("default-audio", "review")
 EXTRAS_FOLDER = ("extras-folder", "review")
 SERIES_IN_MOVIES = ("misplaced", "fix")
 BASIC_FIXES = {DEFAULT_AUDIO, EXTRAS_FOLDER, SERIES_IN_MOVIES}
-PREFERRED_AUDIO = "rus"
 EXTRAS = "extras"
 MKVPROPEDIT_OK = (0, 1)
 
@@ -65,29 +64,31 @@ def remove_junk(path: Path, report: Report) -> None:
 
 def default_audio_command(video: Path, streams: list[audit.Stream]) -> list[str] | None:
     audio = [stream for stream in streams if stream.kind == "audio"]
-    preferred = next((n for n, stream in enumerate(audio, 1) if stream.language == PREFERRED_AUDIO), None)
+    preferred = audit.preferred_audio(audio)
     current = audit.effective_default(audio)
-    if preferred is None or current is None or current.language == PREFERRED_AUDIO:
+    if preferred is None or current is None or current.language == preferred.language:
         return None
     edits = [
         argument
-        for n in range(1, len(audio) + 1)
-        for argument in ("--edit", f"track:a{n}", "--set", f"flag-default={int(n == preferred)}")
+        for n, stream in enumerate(audio, 1)
+        for argument in ("--edit", f"track:a{n}", "--set", f"flag-default={int(stream is preferred)}")
     ]
     return ["mkvpropedit", str(video), *edits]
 
 
 def fix_default_audio(path: Path, report: Report) -> None:
     for video in videos(path):
-        command = default_audio_command(video, audit.probe(video))
-        if command is None:
+        streams = audit.probe(video)
+        command = default_audio_command(video, streams)
+        preferred = audit.preferred_audio([stream for stream in streams if stream.kind == "audio"])
+        if command is None or preferred is None:
             continue
         if video.suffix.lower() != ".mkv":
             report.left_alone.append(f"{video.name} is not an MKV file, so its default track needs the AI doctor.")
             continue
         result = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
         if result.returncode in MKVPROPEDIT_OK:
-            report.did.append(f"{video.name} now starts with the Russian audio track.")
+            report.did.append(f"{video.name} now starts with the '{preferred.language}' audio track.")
         else:
             said = (result.stdout + result.stderr).strip().splitlines()
             add_error(report, f"mkvpropedit failed on {video}: {said[-1] if said else f'exit {result.returncode}'}")

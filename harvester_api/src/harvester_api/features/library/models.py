@@ -170,6 +170,9 @@ class Spend(BaseModel):
 
 class Health(BaseModel):
     ai: bool = False
+    audio_languages: list[str] = Field(default_factory=list[str])
+    subtitle_languages: list[str] = Field(default_factory=list[str])
+    dub_first: bool = False
     checked_at: datetime | None = None
     notes: list[str] = Field(default_factory=list)
     items: list[AuditItem] = Field(default_factory=list[AuditItem])

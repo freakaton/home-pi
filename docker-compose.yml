@@ -72,9 +72,15 @@ services:
     environment:
       - TZ=${TZ:-Etc/UTC}
       - BRAND=${BRAND:-Home Pi}
+      - UI_LANGUAGE=${UI_LANGUAGE:-en}
       - PROWLARR_API_KEY=${PROWLARR_API_KEY}
       - JELLYFIN_API_KEY=${JELLYFIN_API_KEY:-}
       - DOCTOR_AI=${CLAUDE_CODE_OAUTH_TOKEN:+true}
+      - AUDIO_LANGUAGES=${AUDIO_LANGUAGES:-eng}
+      - SUBTITLE_LANGUAGES=${SUBTITLE_LANGUAGES:-eng}
+      - LANGUAGE_MODE=${LANGUAGE_MODE:-original}
+      - METADATA_LANGUAGE=${METADATA_LANGUAGE:-en}
+      - METADATA_COUNTRY=${METADATA_COUNTRY:-US}
       - DATA_DIR=/data
     volumes:
       - ${DATA_ROOT:-./data}/data:/data
@@ -108,6 +114,9 @@ services:
       - MEDIA_DOCTOR_FIX_TIMEOUT=${MEDIA_DOCTOR_FIX_TIMEOUT:-30m}
       - MEDIA_DOCTOR_SCAN_SETTLE_SECONDS=${MEDIA_DOCTOR_SCAN_SETTLE_SECONDS:-20}
       - MEDIA_DOCTOR_SCAN_WAIT_SECONDS=${MEDIA_DOCTOR_SCAN_WAIT_SECONDS:-1800}
+      - AUDIO_LANGUAGES=${AUDIO_LANGUAGES:-eng}
+      - SUBTITLE_LANGUAGES=${SUBTITLE_LANGUAGES:-eng}
+      - LANGUAGE_MODE=${LANGUAGE_MODE:-original}
     volumes:
       - ${MEDIA_ROOT:-./media}:/media:rslave
       - ${DATA_ROOT:-./data}/data:/data

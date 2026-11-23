@@ -13,7 +13,7 @@ anything.
 ## Measure
 
 `ffsubsync` listens for speech in the audio and lines the subtitle timings up against it. It is
-language-independent, so a Russian subtitle can be measured against any audio track.
+language-independent, so a subtitle in any language can be measured against any audio track.
 
 ```bash
 FFS=/opt/media-doctor/venv/bin/ffs
@@ -55,10 +55,10 @@ $FFS "$WORK/eng.srt" -i "$WORK/rus.srt" -o "$WORK/rus.synced.srt"
 Measure the reference track against the audio first; a reference that is itself off just copies the
 error.
 
-A dubbed audio track can be the wrong reference: if the Russian dub was itself laid in slightly
+A dubbed audio track can be the wrong reference: if the dub was itself laid in slightly
 off, measure against the original-language track with `--reference-stream a:N` (ffmpeg numbering,
 zero-based among audio streams) and against the dub, and compare. The subtitle should follow the
-track the user actually listens to, which is the default audio track (Russian first, SKILL.md).
+track the user actually listens to, which is the default audio track (`LANGUAGE_MODE`, SKILL.md).
 When the two differ by more than half a second, align to the default track and mention it in the
 warnings.
 
@@ -69,14 +69,14 @@ warnings.
 2. Check both ends, because a wrong scale or a different cut shows up as drift: split the corrected
    subtitle at its midpoint into two files and measure each with `--no-fix-framerate`. Both halves
    should land within ±0.3. If they disagree, see "Different cut".
-3. Check the text survived: same number of cues as the input, Cyrillic still readable
+3. Check the text survived: same number of cues as the input, the text still readable
    (`head -20`). ffsubsync writes UTF-8; if it guessed the input encoding wrong the text is
-   mojibake — rerun with `--encoding cp1251`.
+   mojibake — rerun with `--encoding` set to the real one (`cp1251` for Cyrillic, see `tracks.md`).
 
 ## Apply
 
 Replace the track rather than adding a second one, and carry its language, name and flags over
-(read them from `mkvmerge -J`):
+(read them from `mkvmerge -J`; here a Russian track):
 
 ```bash
 mkvmerge -o "$WORK/out.mkv" \

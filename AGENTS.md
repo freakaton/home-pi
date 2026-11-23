@@ -33,7 +33,12 @@ uv run coverage run -m pytest && uv run coverage report
 - Type-hint every function's inputs and output.
 - No docstrings, and comments only where the code would otherwise surprise a reader.
 - Pass Pydantic models or dataclasses around, not plain dicts.
-- UI strings live in `web/i18n/locales/en.py`; templates call `t("key")`.
+- UI strings live in `web/i18n/locales/<lang>.py`, one file per UI language, picked by `UI_LANGUAGE`;
+  templates call `t("key")`, and a key missing from a locale falls back to `en.py`. A new locale is
+  a file there, an entry in `LOCALES` and in `Lang`.
+- Languages (codes and names) live in one file, `domain/languages.json`, read by the app and by the
+  doctor's `audit.py`, in the order a picker should list them: English, Russian, then the most
+  widely used. Language names in a UI language go in its `names`, not in the locale files.
 - Add a behaviour test for logic that could regress. Don't test framework boilerplate.
 - Never name, rank or recommend specific trackers in code, tests, docs or screenshots. Tests use
   made-up indexer names; demos use public-domain films.

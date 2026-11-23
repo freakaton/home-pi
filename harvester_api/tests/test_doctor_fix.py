@@ -8,6 +8,7 @@ import audit
 import fix
 import pytest
 
+from harvester_api.domain.languages import BY_CODE
 from harvester_api.features.library.models import BASIC_FIXES, WARNING_CODES, Report
 
 JAPANESE_FIRST = [
@@ -19,6 +20,13 @@ RUSSIAN_FIRST = [
     audit.Stream("video", "h264", "", "", default=True, pix_fmt="yuv420p"),
     audit.Stream("audio", "ac3", "rus", "Дубляж", default=True, pix_fmt=""),
 ]
+
+
+@pytest.fixture(autouse=True)
+def russian_dub_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(audit, "AUDIO_LANGUAGES", ["rus", "eng"])
+    monkeypatch.setattr(audit, "SUBTITLE_LANGUAGES", ["rus"])
+    monkeypatch.setattr(audit, "DUB_FIRST", True)
 
 
 @pytest.fixture
@@ -47,6 +55,10 @@ def touch(path: Path) -> Path:
     return path
 
 
+def test_the_audit_reads_the_same_language_codes_as_the_app() -> None:
+    assert {code: language.code for code, language in BY_CODE.items()} == audit.LANGUAGE_CODES
+
+
 def test_the_page_and_the_scripts_agree_on_what_needs_no_ai() -> None:
     assert fix.BASIC_FIXES == BASIC_FIXES
     assert fix.WARNING_CODES == WARNING_CODES
@@ -62,7 +74,7 @@ def test_an_unusual_codec_is_a_warning_and_not_work_for_the_ai_doctor(
     assert (report.outcome, report.left_alone, report.summary) == ("unchanged", [], "Nothing to fix.")
 
 
-def test_the_russian_track_becomes_the_only_default() -> None:
+def test_the_preferred_track_becomes_the_only_default() -> None:
     command = fix.default_audio_command(Path("film.mkv"), JAPANESE_FIRST)
     assert command == [
         "mkvpropedit", "film.mkv",
@@ -72,8 +84,53 @@ def test_the_russian_track_becomes_the_only_default() -> None:
 
 
 @pytest.mark.parametrize("streams", [RUSSIAN_FIRST, JAPANESE_FIRST[:2], []])
-def test_nothing_to_change_without_a_russian_track_to_switch_to(streams: list[audit.Stream]) -> None:
+def test_nothing_to_change_without_a_preferred_track_to_switch_to(streams: list[audit.Stream]) -> None:
     assert fix.default_audio_command(Path("film.mkv"), streams) is None
+
+
+def test_the_most_preferred_language_the_file_has_wins() -> None:
+    english_and_russian = [
+        audit.Stream("audio", "aac", "eng", "", default=True, pix_fmt=""),
+        audit.Stream("audio", "ac3", "rus", "", default=False, pix_fmt=""),
+    ]
+    assert audit.preferred_audio(english_and_russian) == english_and_russian[1]
+    assert audit.preferred_audio(JAPANESE_FIRST[1:2]) is None
+
+
+def test_playback_on_a_less_preferred_language_is_flagged_in_dub_mode() -> None:
+    findings = audit.audio_findings(Path("film.mkv"), JAPANESE_FIRST)
+    assert [(finding.code, finding.detail) for finding in findings] == [
+        ("default-audio", "'rus' audio exists but playback starts on 'jpn'")
+    ]
+
+
+def test_the_original_audio_is_left_alone_in_original_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(audit, "DUB_FIRST", False)
+    assert audit.audio_findings(Path("film.mkv"), JAPANESE_FIRST) == []
+
+
+def test_both_iso_639_2_codes_of_a_language_match(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(audit, "AUDIO_LANGUAGES", audit.languages("deu, eng"))
+    german = audit.Stream("audio", "ac3", audit.language_code("GER"), "", default=False, pix_fmt="")
+    english = audit.Stream("audio", "aac", "eng", "", default=True, pix_fmt="")
+    assert audit.preferred_audio([english, german]) == german
+
+
+@pytest.mark.parametrize(
+    ("tracks", "flagged"),
+    [
+        ([("audio", "jpn"), ("subtitle", "eng")], True),
+        ([("audio", "eng"), ("subtitle", "jpn")], False),
+        ([("audio", "jpn"), ("subtitle", "rus")], False),
+        ([("audio", "rus"), ("subtitle", "")], False),
+    ],
+)
+def test_an_item_with_nothing_in_the_preferred_languages_is_noted(
+    tracks: list[tuple[str, str]], *, flagged: bool
+) -> None:
+    streams = [audit.Stream(kind, "", language, "", default=False, pix_fmt="") for kind, language in tracks]
+    findings = audit.language_findings(Path("film.mkv"), streams, has_sidecars=False)
+    assert ("no-preferred-language" in [finding.code for finding in findings]) is flagged
 
 
 @pytest.mark.usefixtures("streams")
@@ -171,7 +228,7 @@ def test_the_default_audio_is_switched_in_place(
     report = fix.repair(film, audit.Context())
     assert [command[:2] for command in edits] == [["mkvpropedit", str(film)]]
     assert report.outcome == "fixed"
-    assert report.did == ["Charade (1963).mkv now starts with the Russian audio track."]
+    assert report.did == ["Charade (1963).mkv now starts with the 'rus' audio track."]
 
 
 def test_a_failed_track_edit_is_reported_not_hidden(

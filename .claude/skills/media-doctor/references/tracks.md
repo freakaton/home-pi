@@ -17,9 +17,10 @@ zero packets, which looks exactly like "this file has no subtitles".
 
 ## Mux loose subtitles and audio
 
-Releases often ship the Russian dub as `.mka`/`.ac3`/`.dts` and subtitles as `.srt`/`.ass` beside
-the video, sometimes in `Rus sound/`, `sub/rus/`, `sub/eng/` folders. Players only find them by
-luck. Put them inside:
+Releases often ship a dub as `.mka`/`.ac3`/`.dts` and subtitles as `.srt`/`.ass` beside the
+video, sometimes in folders named after the language (`Rus sound/`, `sub/rus/`, `sub/eng/`). Players only find them by
+luck. Put them inside. The example is a Russian owner in `dub` mode (`AUDIO_LANGUAGES=rus`,
+`SUBTITLE_LANGUAGES=rus,eng`); order and flag tracks by the owner's own settings (SKILL.md):
 
 ```bash
 mkvmerge -o "$WORK/Title (Year).mkv" \
@@ -31,16 +32,17 @@ mkvmerge -o "$WORK/Title (Year).mkv" \
 ```
 
 - Options apply to the file that follows them. `--track-order` is `fileIndex:trackId`, files
-  numbered from 0 in command order; video first, then Russian audio, then the rest.
+  numbered from 0 in command order; video first, then the audio that should play first, then the rest.
 - Only one audio track should carry the default flag. Clear it on the track that had it
-  (`--default-track-flag ID:no` on the main file) when a Russian one takes over.
+  (`--default-track-flag ID:no` on the main file) when another one takes over.
 - Name tracks for a person choosing from a menu: the studio or voice for dubs ("Дубляж ОРТ",
   "VO Гаврилов"), the language for originals. File names like `Noch_zhivykh_…_Original_eng.ac3` tell
   you what each one is.
 - Choosing among loose subtitles: when the same text ships as both `.srt` and `.ass`, mux one — the
   `.ass` if it carries real styling (anime typesetting), otherwise the `.srt`. A folder called
   `Надписи` (signs) holds translations of on-screen text only; mux it as its own track named
-  "Надписи", and set `--forced-display-flag 0:yes` on it when the default audio is Russian.
+  "Надписи", and set `--forced-display-flag 0:yes` on it when the default audio is in the same
+  language. Other languages have the same thing as "Signs", "Forced" or "Schilder".
 - Measure sync before muxing a subtitle that did not come embedded in this exact file — see
   `subtitle-sync.md`. Loose subtitles are the usual source of "embedded but out of sync".
 - Loose audio can be off too, cut for another release. Do not judge that from the loose file:
@@ -75,7 +77,7 @@ Pair files by base name, and take the track name from the folder ("StudioA", "St
 the mkvmerge command on one episode, check the result, then run the same command over the season in
 a loop — every episode must come out with the same track layout. Before the loop, confirm each
 episode has all of its sidecars; a dub that covers only some episodes is common, and a season where
-track 1 is Russian in some episodes and Japanese in others is worse than no default at all. Fonts
+track 1 is a dub in some episodes and the original in others is worse than no default at all. Fonts
 shipped beside `.ass` subtitles (`Fonts/*.ttf`, `*.otf`) go in with `--attach-file`, or the
 typesetting falls back to a default font.
 
@@ -84,8 +86,10 @@ as you go, so the season does not need a second pass for naming.
 
 ## Subtitle text encoding
 
-Russian `.srt` files are usually Windows-1251. `file -i` calls them iso-8859-1, which is wrong, and
-muxing them unconverted produces garbage in the player. Decide by test, not by guess:
+Text subtitles that are not UTF-8 turn into garbage in the player. The common case is Cyrillic:
+Russian, Ukrainian and Bulgarian `.srt` files are usually Windows-1251, which `file -i` wrongly calls
+iso-8859-1. Other scripts have their own legacy encodings (Windows-1250 for Central European,
+Windows-1253 for Greek, Shift-JIS for Japanese). Decide by test, not by guess; for Cyrillic:
 
 ```bash
 iconv -f utf-8 -t utf-8 "$SUB" > /dev/null 2>&1 && echo utf-8 || iconv -f cp1251 -t utf-8 "$SUB" | head -20
@@ -96,7 +100,7 @@ Valid UTF-8 essentially never happens by accident, so if the first command succe
 `--sub-charset 0:windows-1251` for that file. Check each file separately; one release can mix both.
 
 To repair garbled subtitles already inside a file: `mkvextract` the track, find the encoding the
-same way (try `cp1251`, then `koi8-r`, `cp866`), convert with `iconv`, and replace the track as
+same way (for Cyrillic try `cp1251`, then `koi8-r`, `cp866`), convert with `iconv`, and replace the track as
 shown in `subtitle-sync.md` under "Apply".
 
 ## Flags and tags without remuxing
@@ -119,7 +123,7 @@ text; do not guess from track order.
 ## Films that arrived in parts
 
 A film or OVA split into several files is one film. Give every part the same track layout first
-(mux each part's Russian audio and subtitles into it, same order, same codecs), then append:
+(mux each part's loose audio and subtitles into it, same order, same codecs), then append:
 
 ```bash
 mkvmerge -o "$WORK/Title (Year).mkv" part1.mkv + part2.mkv + part3.mkv

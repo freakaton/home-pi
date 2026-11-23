@@ -83,6 +83,9 @@ def health(*, whole_history: bool = False) -> Health:
     history = store.history(None if whole_history else RECENT_JOBS)
     return Health(
         ai=settings.doctor_ai,
+        audio_languages=settings.audio_languages,
+        subtitle_languages=settings.subtitle_languages,
+        dub_first=settings.language_mode == "dub",
         checked_at=audit.checked_at if audit else None,
         notes=audit.notes if audit else [],
         items=flagged,

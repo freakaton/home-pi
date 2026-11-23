@@ -16,6 +16,10 @@
     ("absent", ["jellyfin-missing", "no-video", "missing", "incomplete"]),
   ],
 } %}
+{% set values = {
+  "default_audio": health.audio_languages | language_names(lang),
+  "hidden": (health.audio_languages + health.subtitle_languages) | unique | list | language_names(lang),
+} %}
 <details class="guide">
   <summary>{{ t("health.guide") }}</summary>
   {% if not health.ai %}<p class="basic-mode">{{ t("health.guide.basic") }}</p>{% endif %}
@@ -24,9 +28,9 @@
     <h3><span class="sev">{{ t("health.group." ~ severity) }}</span></h3>
     <p>{{ t("health.guide." ~ severity) }}</p>
     <ul>
-      {% for key, codes in entries %}
+      {% for key, codes in entries if key != "default_audio" or health.dub_first %}
       <li>
-        {{ t("health.guide." ~ severity ~ "." ~ key) }}
+        {{ t("health.guide." ~ severity ~ "." ~ key) | replace("{languages}", values.get(key, "")) }}
         {%- if codes | select("in", health.warning_codes) | list %} <b class="ai-only">{{ t("health.guide.shown") }}</b>
         {%- elif codes | select("in", health.automatic[severity]) | list %} <b class="auto">{{ t("health.guide.auto") }}</b>
         {%- elif not health.ai %} <b class="ai-only">{{ t("health.guide.ai_only") }}</b>{% endif %}
@@ -39,7 +43,7 @@
   <section>
     {% for topic in ("stuck", "how", "hidden", "blind") %}
     <h3>{{ t("health.guide." ~ topic) }}</h3>
-    <p>{{ t("health.guide." ~ topic ~ ".text") }}</p>
+    <p>{{ t("health.guide." ~ topic ~ ".text") | replace("{languages}", values.get(topic, "")) }}</p>
     {% endfor %}
   </section>
 </details>

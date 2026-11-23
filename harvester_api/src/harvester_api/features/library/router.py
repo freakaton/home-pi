@@ -18,6 +18,7 @@ async def library_rescan(jellyfin: deps.Jellyfin) -> JSONResponse:
     if not jellyfin.configured:
         raise HTTPException(status_code=503, detail="no JELLYFIN_API_KEY configured")
     try:
+        await jellyfin.apply_metadata_language()
         await jellyfin.refresh_library()
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"jellyfin: {exc}") from exc
