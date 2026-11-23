@@ -65,6 +65,7 @@ services:
     build:
       context: .
       dockerfile: harvester_api/Dockerfile
+      target: api
     container_name: harvester-api
     restart: unless-stopped
     user: "${PUID:-1000}:${PGID:-1000}"
@@ -79,6 +80,39 @@ services:
       - ${DATA_ROOT:-./data}/data:/data
     depends_on:
       - prowlarr
+      - transmission
+      - jellyfin
+
+  media-doctor:
+    build:
+      context: .
+      dockerfile: harvester_api/Dockerfile
+      target: doctor
+    container_name: media-doctor
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    init: true
+    cpu_shares: 512
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - TZ=${TZ:-Etc/UTC}
+      - JELLYFIN_API_KEY=${JELLYFIN_API_KEY:-}
+      - CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN:-}
+      - MEDIA_DOCTOR_MODEL=${MEDIA_DOCTOR_MODEL:-sonnet}
+      - MEDIA_DOCTOR_FIX_TIMEOUT=${MEDIA_DOCTOR_FIX_TIMEOUT:-30m}
+      - MEDIA_DOCTOR_SCAN_SETTLE_SECONDS=${MEDIA_DOCTOR_SCAN_SETTLE_SECONDS:-20}
+      - MEDIA_DOCTOR_SCAN_WAIT_SECONDS=${MEDIA_DOCTOR_SCAN_WAIT_SECONDS:-1800}
+    volumes:
+      - ${MEDIA_ROOT:-./media}:/media:rslave
+      - ${DATA_ROOT:-./data}/data:/data
+    depends_on:
+      - harvester-api
       - transmission
       - jellyfin
 

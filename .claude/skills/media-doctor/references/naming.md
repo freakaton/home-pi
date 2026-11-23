@@ -28,12 +28,11 @@ TV_Shows/Show Name (Year)/extras/Opening.mkv                    not an episode
   season from the `SxxEyy` in the episode files. The top-level folder is the one that counts.
 
 Look a title up through Jellyfin, which searches TMDB with its own key, so no TMDB account is
-needed. The Jellyfin key is in the environment on an unattended run, in the stack's `.env`
-otherwise:
+needed. The Jellyfin URL and key are in the container's environment:
 
 ```bash
-JF=http://127.0.0.1:8096/jellyfin
-JK=${JELLYFIN_API_KEY:-$(grep '^JELLYFIN_API_KEY=' .env | cut -d= -f2)}   # from the repo root
+JF=${JELLYFIN_URL:-http://jellyfin:8096/jellyfin}
+JK=$JELLYFIN_API_KEY
 JA="Authorization: MediaBrowser Token=\"$JK\""
 curl -s -X POST -H "$JA" -H 'Content-Type: application/json' "$JF/Items/RemoteSearch/Movie" \
   -d '{"SearchInfo":{"Name":"Night of the Living Dead","Year":1968}}' \

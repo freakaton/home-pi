@@ -1,8 +1,0 @@
-[Unit]
-Description=Queue the nightly media doctor library check
-After=docker.service
-
-[Service]
-Type=oneshot
-DynamicUser=yes
-ExecStart=/usr/bin/curl -fsS -m 30 -X POST -d source=timer http://127.0.0.1:@HTTP_PORT@/library/audit

@@ -33,8 +33,8 @@ LIBRARY_ROOT = Path(stack_value("MEDIA_ROOT") or "media").resolve()
 MOVIES = LIBRARY_ROOT / "Movies"
 SHOWS = LIBRARY_ROOT / "TV_Shows"
 CONTAINER_MEDIA_ROOT = Path("/media")
-JELLYFIN_URL = "http://127.0.0.1:8096/jellyfin"
-TRANSMISSION_RPC = "http://127.0.0.1:9091/transmission/rpc"
+JELLYFIN_URL = stack_value("JELLYFIN_URL") or "http://jellyfin:8096/jellyfin"
+TRANSMISSION_RPC = stack_value("TRANSMISSION_URL") or "http://transmission:9091/transmission/rpc"
 SESSION_HEADER = "X-Transmission-Session-Id"
 LOOSE_NAMES_SHOWN = 3
 
@@ -434,7 +434,9 @@ def transmission_rpc(method: str, arguments: dict[str, Any]) -> dict[str, Any]:
     payload = json.dumps({"method": method, "arguments": arguments}).encode()
     session_id = ""
     for _ in range(2):
-        request = urllib.request.Request(TRANSMISSION_RPC, data=payload, headers={SESSION_HEADER: session_id})
+        request = urllib.request.Request(  # noqa: S310
+            TRANSMISSION_RPC, data=payload, headers={SESSION_HEADER: session_id}
+        )
         try:
             with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
                 return json.load(response)
