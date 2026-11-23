@@ -37,7 +37,8 @@ uv run coverage run -m pytest && uv run coverage report
   templates call `t("key")`, and a key missing from a locale falls back to `en.py`. A new locale is
   a file there, an entry in `LOCALES` and in `Lang`.
 - Languages (codes and names) live in one file, `domain/languages.json`, read by the app and by the
-  doctor's `audit.py`. Language names in a UI language go in its `names`, not in the locale files.
+  doctor's `audit.py`, in the order a picker should list them: English, Russian, then the most
+  widely used. Language names in a UI language go in its `names`, not in the locale files.
 - Add a behaviour test for logic that could regress. Don't test framework boilerplate.
 - Never name, rank or recommend specific trackers in code, tests, docs or screenshots. Tests use
   made-up indexer names; demos use public-domain films.
