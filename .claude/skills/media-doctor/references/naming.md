@@ -2,7 +2,7 @@
 
 Jellyfin decides what a film or series is from its path, and Infuse shows that decision. Names
 matter only as far as they change it. The audit prints Jellyfin's verdict beside each item
-(`jellyfin: Easy A (2010) tmdb:37735`); read it against the folder name — a confident match to the
+(`jellyfin: Nosferatu (1922) tmdb:653`); read it against the folder name — a confident match to the
 wrong title is as bad as no match and only a reader can spot it.
 
 Contents: what Jellyfin wants · renaming · in the wrong library · wrong or missing match · one show
@@ -18,25 +18,30 @@ TV_Shows/Show Name (Year)/Season 00/Show Name S00E01.mkv        specials
 TV_Shows/Show Name (Year)/extras/Opening.mkv                    not an episode
 ```
 
-- The title is what TMDB calls it. Transliterated Russian (`Shou.Trumana`, `Superperchi`) and
-  abbreviations (`HB`, `ПМ_Противостояние`) are what Jellyfin fails on; release tags and dots are
-  mostly harmless.
+- The title is what Jellyfin's lookup calls it. Transliterated Russian (`Noch.zhivykh.mertvetsov`,
+  `Bronenosets.Potemkin`) and abbreviations (`NOTLD`, `ЧСК_Вертов`) are what Jellyfin fails on;
+  release tags and dots are mostly harmless.
 - The year disambiguates remakes and same-named titles. Always include it when you rename.
-- `[tmdbid-37165]` anywhere in a film's file name or a show's folder name forces the match. Use it
+- `[tmdbid-653]` anywhere in a film's file name or a show's folder name forces the match. Use it
   when the right title still mismatches — a remake, a title shared by several works.
-- A season folder may keep its release name (`Parks.and.Recreation.S03.1080p…`); Jellyfin takes the
+- A season folder may keep its release name (`Sherlock.Holmes.1954.S01.1080p…`); Jellyfin takes the
   season from the `SxxEyy` in the episode files. The top-level folder is the one that counts.
 
-Find the TMDB id with the key the stack already has (`TMDB_API_KEY` in the container's
-environment):
+Look a title up through Jellyfin, which searches TMDB with its own key, so no TMDB account is
+needed. The Jellyfin URL and key are in the container's environment:
 
 ```bash
-KEY=$TMDB_API_KEY
-curl -sG "https://api.themoviedb.org/3/search/movie" --data-urlencode "query=The Truman Show" \
-  -d "year=1998" -d "api_key=$KEY" | jq -r '.results[:5][] | [.id, .title, .release_date] | @tsv'
+JF=${JELLYFIN_URL:-http://jellyfin:8096/jellyfin}
+JK=$JELLYFIN_API_KEY
+JA="Authorization: MediaBrowser Token=\"$JK\""
+curl -s -X POST -H "$JA" -H 'Content-Type: application/json' "$JF/Items/RemoteSearch/Movie" \
+  -d '{"SearchInfo":{"Name":"Night of the Living Dead","Year":1968}}' \
+  | jq -r '.[:5][] | [.ProviderIds.Tmdb, .Name, .ProductionYear, .Overview[:80]] | @tsv'
 ```
 
-Use `search/tv` with `first_air_date_year` for series. When the file name does not say what the
+Use `Items/RemoteSearch/Series` for series. Leave `Year` out when you do not know it. The API lives
+under the `/jellyfin` prefix and only accepts the key in that `Authorization` header —
+`X-Emby-Token` and `?api_key=` get a 401 on Jellyfin 12. When the file name does not say what the
 title is, look inside before searching: the `title` tag (`ffprobe -show_entries format_tags=title`),
 the duration, the audio languages, the episode count. If it is still not clear, take the most likely
 match, give it `low` confidence and say in the warnings what makes you unsure (SKILL.md, "Identity
@@ -61,9 +66,9 @@ Jellyfin libraries with fixed types, so nothing inside the item can fix it — i
 The audit marks it `fix` when the evidence is plain (numbered episode files, or four or more
 videos in one folder, under `Movies`) and
 `review` when it is a guess: a single unnumbered video in `TV_Shows` is usually a film, but can be
-a one-off special or the first episode of something. Settle a `review` by looking the title up on
-TMDB (`search/movie` and `search/tv`) and by the runtime. If both come back plausible, go by the
-runtime and the episode count and mark the title `medium` or `low`.
+a one-off special or the first episode of something. Settle a `review` by looking the title up with
+both `Items/RemoteSearch/Movie` and `Items/RemoteSearch/Series` and by the runtime. If both come
+back plausible, go by the runtime and the episode count and mark the title `medium` or `low`.
 
 Moving is lossless:
 
@@ -86,25 +91,22 @@ should be gone — check both with the audit.
 
 In order of preference:
 
-1. **Rename to the TMDB title and year.** It survives a Jellyfin rebuild, and it fixes the cause.
+1. **Rename to the title and year the lookup found.** It survives a Jellyfin rebuild, and it fixes
+   the cause.
 2. **Add `[tmdbid-N]`** when the correct name still mismatches.
 3. **Set the identity through the API** when the path must not change:
 
    ```bash
-   JF=${JELLYFIN_URL:-http://jellyfin:8096/jellyfin}
-   JK=$JELLYFIN_API_KEY
-   JA="Authorization: MediaBrowser Token=\"$JK\""
    curl -s -H "$JA" "$JF/Items?recursive=true&includeItemTypes=Movie,Series&fields=Path,ProviderIds" \
-     | jq -r '.Items[] | [.Id, .Name, .ProviderIds.Tmdb, .Path] | @tsv' | grep -F "Shou.Trumana"
+     | jq -r '.Items[] | [.Id, .Name, .ProviderIds.Tmdb, .Path] | @tsv' | grep -F "Noch.zhivykh.mertvetsov"
    curl -s -X POST -H "$JA" -H 'Content-Type: application/json' \
      "$JF/Items/RemoteSearch/Apply/$ITEM_ID?replaceAllImages=true" \
-     -d '{"Name":"The Truman Show","ProductionYear":1998,"ProviderIds":{"Tmdb":"37165"}}'
+     -d '{"Name":"Night of the Living Dead","ProductionYear":1968,"ProviderIds":{"Tmdb":"10331"}}'
    ```
 
-   Use `RemoteSearch/Apply`, not a plain item update: updating `ProviderIds` alone sets the id but
-   tends to leave the old display name and artwork. Jellyfin sees the library under `/media/…`, not
-   `$MEDIA_ROOT/…`. The API lives under the `/jellyfin` prefix and only accepts the key in
-   that `Authorization` header — `X-Emby-Token` and `?api_key=` get a 401 on Jellyfin 12.
+   Apply what the lookup returned. Use `RemoteSearch/Apply`, not a plain item update: updating
+   `ProviderIds` alone sets the id but tends to leave the old display name and artwork. Jellyfin
+   sees the library under `/media/…`, not `$MEDIA_ROOT/…`.
 
 `jellyfin-missing` on something that finished downloading minutes ago just means the scan has not
 run — trigger it and re-audit. On an older item it means Jellyfin cannot treat it as media at all
@@ -135,10 +137,18 @@ and check again. Old records for the folders that no longer exist disappear on t
 `episode-unparsed` means a file has neither `S01E02` nor `1x02` in its name, so Jellyfin guesses or
 skips it. Rename to `Show Name S01E02.mkv`, keeping any episode title after it. Work out the
 numbering from what is there — a bare `02`, `Ep 2`, `Серия 2`, absolute numbering across seasons —
-and check the episode count against TMDB's season
-(`/3/tv/<id>/season/<n>` → `.episodes | length`). When the counts disagree (double episodes, a
-different broadcast order, specials mixed in), map by TMDB's episode runtimes and titles, file
-specials under `Season 00`, and say in the warnings which episodes you were unsure of.
+then rescan and check it against what Jellyfin pulled for each episode:
+
+```bash
+curl -s -H "$JA" "$JF/Shows/$SERIES_ID/Episodes?fields=Path,ProviderIds,Overview" \
+  | jq -r '.Items[] | [.ParentIndexNumber, .IndexNumber, .ProviderIds.Tmdb // "-", .Name, .Path] | @tsv'
+```
+
+An episode without a TMDB id is a number TMDB does not have for that season: the count or the
+order is off (double episodes, a different broadcast order, specials mixed in). Read it only once
+the series itself has a TMDB id and the rescan has finished; before that every episode lacks one.
+Compare the episode titles and overviews with what the files hold, renumber, file specials under
+`Season 00`, rescan and check again. Say in the warnings which episodes you were unsure of.
 
 Many renames: generate the full old → new list, show it, then apply it with a loop. Do not hand-type
 dozens of commands.

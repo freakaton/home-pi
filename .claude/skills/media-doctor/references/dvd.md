@@ -111,8 +111,9 @@ Palette conversion (BT.601): `R = Y + 1.402(Cr−128)`, `G = Y − 0.344(Cb−12
 A disc of episodes usually has one title set with several program chains, or one PGC per episode in
 separate title sets. Check how many `VTS_nn` sets are substantial and how many PGCs the IFO lists;
 do not assume the largest set is "the film". Convert each episode to its own file named per
-`naming.md`, cutting by the PGC's cells. Match the PGC durations against TMDB's episode runtimes to
-number them, and say in the warnings when a disc does not line up one to one.
+`naming.md`, cutting by the PGC's cells. Number them in the disc's PGC order, then check the
+numbering against Jellyfin's episode list as `naming.md` ("Episode numbers") describes, and say in
+the warnings when a disc does not line up one to one.
 
 ## Verify
 
