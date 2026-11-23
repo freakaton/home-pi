@@ -12,6 +12,7 @@
     ("untagged", ["untagged-audio", "untagged-subs"]),
     ("extras", ["extras-folder"]),
     ("doubtful_place", ["misplaced"]),
+    ("encoding", ["video-codec"]),
     ("absent", ["jellyfin-missing", "no-video", "missing", "incomplete"]),
   ],
 } %}
@@ -26,7 +27,8 @@
       {% for key, codes in entries %}
       <li>
         {{ t("health.guide." ~ severity ~ "." ~ key) }}
-        {%- if codes | select("in", health.automatic[severity]) | list %} <b class="auto">{{ t("health.guide.auto") }}</b>
+        {%- if codes | select("in", health.warning_codes) | list %} <b class="ai-only">{{ t("health.guide.shown") }}</b>
+        {%- elif codes | select("in", health.automatic[severity]) | list %} <b class="auto">{{ t("health.guide.auto") }}</b>
         {%- elif not health.ai %} <b class="ai-only">{{ t("health.guide.ai_only") }}</b>{% endif %}
         <span class="codes">{{ codes | join(" · ") }}</span>
       </li>

@@ -52,8 +52,9 @@ mkvmerge -o "$WORK/Title (Year).mkv" \
   ffprobe -v error -show_entries stream=index,codec_name:stream_tags=language,DURATION -of csv=p=0 "$OUT" < /dev/null
   ```
 
-  Tracks within a second or two of the video are fine. A larger gap needs the user's ear; leave
-  that track out of an unattended fix and say so.
+  Tracks within a second or two of the video are fine. A larger gap means the track comes from
+  another cut or frame rate: measure and shift it as in `subtitle-sync.md` ("Audio that is out of
+  sync"). If only a re-encode would fix it, leave that track out and say so in the warnings.
 
 Afterwards the track list must show every track you intended and nothing dropped, and the durations
 must match the source.
@@ -152,7 +153,8 @@ containers and unusual codecs as `info`, for when something will not play, not a
 
 First find out where and how it fails, because the answer decides the fix: which device (Infuse on
 Apple TV / iPhone, or a Jellyfin client), and whether it is no picture, no sound, stutter, wrong colours,
-or the item not opening at all. Ask if the user did not say.
+or the item not opening at all. Ask if the user did not say. An unattended run has nobody to ask
+and never re-encodes: an unusual codec goes in the warnings and stays as it is.
 
 What is known about Infuse:
 

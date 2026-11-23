@@ -49,6 +49,7 @@ SUBTITLE_EXTS = {".srt", ".ass", ".ssa", ".sub", ".idx", ".sup", ".vtt", ".smi"}
 AUDIO_EXTS = {".mka", ".ac3", ".eac3", ".dts", ".flac", ".aac", ".mp3", ".wav", ".thd"}
 JUNK_NAMES = {".DS_Store", "Thumbs.db"}
 EASY_VIDEO_CODECS = {"h264", "hevc"}
+OLD_VIDEO_CODECS = {"mpeg4", "msmpeg4v3", "mpeg2video", "mpeg1video", "vc1", "wmv3"}
 JELLYFIN_EXTRAS_DIRS = {
     "extras", "specials", "shorts", "scenes", "featurettes", "interviews",
     "trailers", "behind the scenes", "deleted scenes",
@@ -194,11 +195,14 @@ def video_findings(video: Path, streams: list[Stream]) -> list[Finding]:
     if video.suffix.lower() in LEGACY_CONTAINERS:
         detail = f"legacy container {video.suffix.lower()} ({codec})"
         findings.append(Finding("container", "info", detail, str(video)))
-    if codec not in EASY_VIDEO_CODECS:
+    if codec in OLD_VIDEO_CODECS:
         findings.append(Finding("video-codec", "info", f"video is {codec}", str(video)))
+    elif codec not in EASY_VIDEO_CODECS:
+        detail = f"unusual video codec {codec or 'unknown'} — may not play on every device"
+        findings.append(Finding("video-codec", "review", detail, str(video)))
     elif codec == "h264" and "10" in pictures[0].pix_fmt:
         detail = "10-bit h264 (Hi10P) — no hardware decoder handles it"
-        findings.append(Finding("video-codec", "info", detail, str(video)))
+        findings.append(Finding("video-codec", "review", detail, str(video)))
     return findings
 
 

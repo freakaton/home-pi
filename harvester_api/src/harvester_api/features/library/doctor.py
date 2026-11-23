@@ -54,7 +54,8 @@ def enqueue_fix(path: str, source: JobSource, note: str = "") -> Job:
     if not is_library_item(path):
         raise NotALibraryItemError("not a top-level item of the movie or series library")
     item = _audited_items().get(path)
-    if source != "download" and item is None:
+    corrected = bool(note) and bool(store.last_fixes([path]))
+    if source != "download" and item is None and not corrected:
         raise NotALibraryItemError("not an item of the latest library check")
     return enqueue("fix", source, path, item.problems if item else "", note)
 

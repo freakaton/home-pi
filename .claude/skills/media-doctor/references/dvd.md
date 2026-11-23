@@ -10,7 +10,9 @@ absent), so the disc's own index is read by hand.
 
 ## Disc images
 
-Mount read-only and treat the mount as a `VIDEO_TS` folder:
+Mount read-only and treat the mount as a `VIDEO_TS` folder. Mounting needs root, which the
+unattended worker on the host does not have: there, leave the image and say so in the warnings.
+Once the doctor runs in its own container (#12) the mount is done there, with nothing copied.
 
 ```bash
 sudo mkdir -p /mnt/iso && sudo mount -o loop,ro "$IMAGE" /mnt/iso && ls -la /mnt/iso /mnt/iso/VIDEO_TS
@@ -105,8 +107,8 @@ Palette conversion (BT.601): `R = Y + 1.402(Cr−128)`, `G = Y − 0.344(Cb−12
 A disc of episodes usually has one title set with several program chains, or one PGC per episode in
 separate title sets. Check how many `VTS_nn` sets are substantial and how many PGCs the IFO lists;
 do not assume the largest set is "the film". Convert each episode to its own file named per
-`naming.md`, cutting by the PGC's cells. This takes real care per disc — plan it with the user
-before a long run.
+`naming.md`, cutting by the PGC's cells. Match the PGC durations against TMDB's episode runtimes to
+number them, and say in the warnings when a disc does not line up one to one.
 
 ## Verify
 

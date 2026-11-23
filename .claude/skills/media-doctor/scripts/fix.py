@@ -11,6 +11,7 @@ import audit
 
 ACTIONABLE = ("fix", "review")
 UNTOUCHABLE = {"incomplete", "missing"}
+WARNING_CODES = {"video-codec"}
 DEFAULT_AUDIO = ("default-audio", "review")
 EXTRAS_FOLDER = ("extras-folder", "review")
 SERIES_IN_MOVIES = ("misplaced", "fix")
@@ -24,17 +25,26 @@ MKVPROPEDIT_OK = (0, 1)
 class Report:
     outcome: str = "unchanged"
     title: str = ""
+    path: str = ""
+    confidence: str = ""
     summary: str = ""
     was: list[str] = field(default_factory=list[str])
     did: list[str] = field(default_factory=list[str])
     checked: list[str] = field(default_factory=list[str])
     left_alone: list[str] = field(default_factory=list[str])
-    needs_you: list[str] = field(default_factory=list[str])
+    warnings: list[str] = field(default_factory=list[str])
+    error: str = ""
     torrents_dropped: list[str] = field(default_factory=list[str])
 
 
+def add_error(report: Report, error: str) -> None:
+    report.error = f"{report.error}\n{error}" if report.error else error
+
+
 def problems(item: audit.Item) -> list[audit.Finding]:
-    return [finding for finding in item.findings if finding.severity in ACTIONABLE]
+    return [
+        finding for finding in item.findings if finding.severity in ACTIONABLE and finding.code not in WARNING_CODES
+    ]
 
 
 def is_basic(finding: audit.Finding) -> bool:
@@ -79,7 +89,8 @@ def fix_default_audio(path: Path, report: Report) -> None:
         if result.returncode in MKVPROPEDIT_OK:
             report.did.append(f"{video.name} now starts with the Russian audio track.")
         else:
-            report.left_alone.append(f"Could not change the default audio track of {video.name}.")
+            said = (result.stdout + result.stderr).strip().splitlines()
+            add_error(report, f"mkvpropedit failed on {video}: {said[-1] if said else f'exit {result.returncode}'}")
 
 
 def rename_extras(path: Path, report: Report) -> None:
@@ -118,6 +129,7 @@ def summary(report: Report) -> str:
 
 def finish(report: Report, path: Path, *, needs_ai: bool) -> Report:
     report.title = path.name
+    report.path = f"{path.parent.name}/{path.name}"
     if report.did:
         left = problems(audit.audit_item(path, audit.Context()))
         report.checked.append("Checked the item again: " + ("nothing left." if not left else "some problems remain."))
@@ -130,20 +142,29 @@ def repair(path: Path, context: audit.Context) -> Report:
     item = audit.audit_item(path, context)
     found = problems(item)
     report = Report(was=[finding.detail for finding in found])
+    report.warnings = [
+        f"{finding.detail}."
+        for finding in item.findings
+        if finding.code in WARNING_CODES and finding.severity in ACTIONABLE
+    ]
     if {finding.code for finding in item.findings} & UNTOUCHABLE:
         report.left_alone.append("It is still downloading or no longer there.")
         return finish(report, path, needs_ai=False)
     fixes = {(finding.code, finding.severity) for finding in found}
+    step = "removing leftover files"
     try:
         remove_junk(path, report)
         if DEFAULT_AUDIO in fixes:
+            step = "setting the default audio track"
             fix_default_audio(path, report)
         if EXTRAS_FOLDER in fixes:
+            step = "renaming the extras folder"
             rename_extras(path, report)
         if SERIES_IN_MOVIES in fixes:
+            step = "moving the series to TV_Shows"
             path = move_to_shows(path, report)
     except OSError as error:
-        report.left_alone.append(f"Stopped on an error: {error.strerror or error}.")
+        add_error(report, f"Stopped while {step}: {error}")
     needs_ai = [finding for finding in found if not is_basic(finding)]
     report.left_alone += [f"{finding.detail}: needs the AI doctor." for finding in needs_ai]
     return finish(report, path, needs_ai=bool(needs_ai))

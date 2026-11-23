@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from harvester_api.features.library import doctor, store
 from harvester_api.features.library.models import Audit, AuditItem, Finding, Job, Report
@@ -23,6 +24,7 @@ SHOWS = "/media/TV_Shows"
 LOOSE_AUDIO = f"{MOVIES}/Stranger Than Fiction"
 WRONG_DEFAULT = f"{MOVIES}/perfect_blue.mkv"
 OLD_CODEC = f"{MOVIES}/Old.Codec.avi"
+STRANGE_CODEC = f"{MOVIES}/Strange.Codec.mkv"
 STILL_DOWNLOADING = f"{MOVIES}/Half.A.Film.2024"
 FRESH_DOWNLOAD = f"{SHOWS}/Fresh.Show.S01.1080p"
 
@@ -64,17 +66,25 @@ AUDIT = Audit(
                 Finding(code="junk", severity="info", detail="1 macOS/Samba leftover file(s)"),
             ],
         ),
+        AuditItem(
+            path=STRANGE_CODEC,
+            kind="movie",
+            videos=1,
+            findings=[Finding(code="video-codec", severity="review", detail="unusual video codec av1")],
+        ),
     ],
 )
 
 REPORT = Report(
     outcome="partly_fixed",
     title="Stranger Than Fiction (2006)",
-    summary="Both loose tracks are inside the film now; the title still needs you.",
+    path="Movies/Stranger Than Fiction",
+    confidence="low",
+    summary="Both loose tracks are inside the film now.",
     was=["Two audio tracks sat next to the film."],
     did=["Muxed 2 tracks into the file."],
     checked=["The audit is clean."],
-    needs_you=["Which cut is this? Give the year."],
+    warnings=["Two films share this name; picked the 2006 one by its runtime."],
     torrents_dropped=["Stranger.Than.Fiction.2006"],
 )
 
@@ -322,7 +332,7 @@ def test_the_worker_keeps_what_a_fix_run_cost(client: TestClient, audited: Path)
 
 def test_output_that_is_not_claude_json_becomes_the_report(client: TestClient, audited: Path) -> None:
     client.post("/library/doctor", data={"path": LOOSE_AUDIO})
-    job = run_next(audited, "failed", error="timed out after 6h", output="Killed\n")
+    job = run_next(audited, "failed", error="timed out after 30m", output="Killed\n")
     assert (job.report, job.details, job.cost_usd, job.tokens) == ("Killed", None, None, 0)
 
 
@@ -368,7 +378,7 @@ def test_health_page_lists_flagged_items_worst_first_in_one_list(client: TestCli
     assert page.count('class="items"') == 1
     assert "Twin Peaks" not in page
     assert "<b>1</b> need fixing" in page
-    assert "<b>2</b> worth a look" in page
+    assert "<b>3</b> worth a look" in page
     assert "transmission unavailable" in page
 
 
@@ -400,6 +410,15 @@ def test_only_items_the_doctor_may_touch_get_a_fix_button(client: TestClient) ->
     assert f'data-fix="{WRONG_DEFAULT}"' in page
     assert f'data-fix="{STILL_DOWNLOADING}"' not in page
     assert f'data-fix="{SHOWS}/Elfen Lied"' not in page
+
+
+@pytest.mark.usefixtures("audited")
+def test_an_unusual_codec_is_shown_but_never_offered_a_fix(client: TestClient) -> None:
+    page = client.get("/library/health").text
+    assert "unusual video codec av1" in page
+    assert f'data-fix="{STRANGE_CODEC}"' not in page
+    assert '<b class="ai-only">shown only</b>' in page
+    assert STRANGE_CODEC not in {job["path"] for job in client.post("/library/autofix").json()}
 
 
 @pytest.mark.usefixtures("audited")
@@ -440,17 +459,100 @@ def test_history_is_a_table_with_a_row_per_run_that_opens_its_report(client: Tes
     assert entry.index("Partly fixed") < entry.index("<dt>What it did</dt>")
 
 
-def test_an_item_the_doctor_could_not_finish_says_what_it_needs_and_takes_an_answer(
-    client: TestClient, audited: Path
-) -> None:
+def test_a_guessed_title_is_flagged_and_takes_a_correction(client: TestClient, audited: Path) -> None:
     client.post("/library/doctor", data={"path": LOOSE_AUDIO})
     run_next(audited, output=json.dumps(CLAUDE_OUTPUT))
     page = client.get("/library/health/panel").text
+    history = page[page.index('class="panel history"') : page.index('id="found"')]
+    assert '<span class="sev is-review">warning</span>' in history
     card = page[page.index('class="item is-fix"') :]
-    assert "The doctor needs you" in card
-    assert "<li>Which cut is this? Give the year.</li>" in card
+    assert "Best guess: Stranger Than Fiction (2006). Check the title." in card
+    assert "<li>Two films share this name; picked the 2006 one by its runtime.</li>" in card
     assert f'<form class="hint" data-hint="{LOOSE_AUDIO}">' in card
     assert f'data-fix="{LOOSE_AUDIO}"' not in card
+
+
+def renamed_by_the_doctor(audited: Path, moved: str) -> Job:
+    renamed = REPORT.model_copy(update={"path": moved})
+    client_output = {**CLAUDE_OUTPUT, "structured_output": renamed.model_dump()}
+    return run_next(audited, output=json.dumps(client_output))
+
+
+def test_a_renamed_item_keeps_its_report_and_is_not_fixed_again(client: TestClient, audited: Path) -> None:
+    client.post("/library/doctor", data={"path": LOOSE_AUDIO})
+    job = renamed_by_the_doctor(audited, "Movies/Stranger Than Fiction (2006).mkv")
+    new_path = f"{MOVIES}/Stranger Than Fiction (2006).mkv"
+    assert job.path == new_path
+    after = AUDIT.model_copy(deep=True)
+    next(item for item in after.items if item.path == LOOSE_AUDIO).path = new_path
+    save_audit(audited, after)
+    page = client.get("/library/health/panel").text
+    card = page[page.index('class="item is-fix"') :]
+    assert "Best guess: Stranger Than Fiction (2006). Check the title." in card
+    assert f'<form class="hint" data-hint="{new_path}">' in card
+    assert new_path not in {queued["path"] for queued in client.post("/library/autofix").json()}
+
+
+def test_a_guessed_title_that_left_the_list_can_still_be_corrected(client: TestClient, audited: Path) -> None:
+    client.post("/library/doctor", data={"path": LOOSE_AUDIO})
+    renamed_by_the_doctor(audited, "Movies/Stranger Than Fiction (2006).mkv")
+    new_path = f"{MOVIES}/Stranger Than Fiction (2006).mkv"
+    clean = AUDIT.model_copy(deep=True)
+    clean.items = [item for item in clean.items if item.path != LOOSE_AUDIO]
+    save_audit(audited, clean)
+    page = client.get("/library/health/panel").text
+    history = page[page.index('class="panel history"') :]
+    assert f'<form class="hint" data-hint="{new_path}">' in history
+    refused = client.post("/library/doctor", data={"path": new_path})
+    assert refused.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    client.post("/library/doctor", data={"path": new_path, "note": "It is the 2006 film with Will Ferrell."})
+    [job] = waiting()
+    assert (job.path, job.note) == (new_path, "It is the 2006 film with Will Ferrell.")
+
+
+@pytest.mark.parametrize("ai", [True, False])
+def test_a_card_with_only_a_codec_warning_left_promises_no_more_fixing(
+    client: TestClient,
+    audited: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    ai: bool,  # noqa: FBT001
+) -> None:
+    monkeypatch.setattr(settings, "doctor_ai", ai)
+    client.post("/library/doctor", data={"path": WRONG_DEFAULT})
+    run_next(audited)
+    left = AUDIT.model_copy(deep=True)
+    fixed = next(item for item in left.items if item.path == WRONG_DEFAULT)
+    fixed.findings = [Finding(code="video-codec", severity="review", detail="10-bit h264 (Hi10P)")]
+    save_audit(audited, left)
+    page = client.get("/library/health/panel").text
+    card = page[page.index("perfect_blue.mkv", page.index('id="found"')) :].split('class="item ')[0]
+    assert "Last fix attempt" in card
+    assert "Still listed after" not in card
+    assert f'data-hint="{WRONG_DEFAULT}"' not in card
+
+
+@pytest.mark.parametrize("moved", ["", "Movies/..", "Downloads/film.mkv", "Movies/a/b.mkv", "/etc/passwd"])
+def test_a_path_outside_the_library_is_not_taken_from_the_report(client: TestClient, audited: Path, moved: str) -> None:
+    client.post("/library/doctor", data={"path": LOOSE_AUDIO})
+    assert renamed_by_the_doctor(audited, moved).path == LOOSE_AUDIO
+
+
+def test_questions_in_an_old_report_are_kept_as_warnings() -> None:
+    old = Report.model_validate({"outcome": "unchanged", "needs_you": ["Which cut is this?"], "warnings": ["AV1."]})
+    assert old.warnings == ["AV1.", "Which cut is this?"]
+    with pytest.raises(ValidationError):
+        Report.model_validate(["not", "a report"])
+
+
+def test_an_error_the_doctor_ran_into_is_shown_as_it_was(client: TestClient, audited: Path) -> None:
+    stopped = REPORT.model_copy(update={"error": "mkvmerge: No space left on device (/media/.media-doctor/work)"})
+    client.post("/library/doctor", data={"path": LOOSE_AUDIO})
+    run_next(audited, output=json.dumps({**CLAUDE_OUTPUT, "structured_output": stopped.model_dump()}))
+    page = client.get("/library/health/panel").text
+    history = page[page.index('class="panel history"') : page.index('id="found"')]
+    assert '<span class="sev is-fix">error</span>' in history
+    card = page[page.index('class="item is-fix"') :]
+    assert '<p class="job-error">mkvmerge: No space left on device (/media/.media-doctor/work)</p>' in card
 
 
 def test_an_old_plain_text_report_is_still_shown(client: TestClient, audited: Path) -> None:
@@ -463,10 +565,10 @@ def test_an_old_plain_text_report_is_still_shown(client: TestClient, audited: Pa
 
 def test_health_page_shows_why_a_job_failed(client: TestClient, audited: Path) -> None:
     client.post("/library/doctor", data={"path": LOOSE_AUDIO})
-    run_next(audited, "failed", error="timed out after 6h")
+    run_next(audited, "failed", error="timed out after 30m")
     page = client.get("/library/health/panel").text
     assert "Failed" in page
-    assert "timed out after 6h" in page
+    assert "timed out after 30m" in page
     assert "No report was written" in page
 
 

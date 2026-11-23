@@ -8,8 +8,9 @@ Pi it runs without the laptop:
    button on `/library/health` ("Library Doctor"). When it finishes, every item the doctor can fix
    losslessly is queued on its own.
 3. **By hand** — the page lists what the last check found; "Fix this" asks the doctor to try an
-   item it would not touch on its own. An item the doctor could not finish shows what it needs to
-   know and a one-line box for the answer, which goes back to it with a new run.
+   item it would not touch on its own. An item the doctor could not finish, or whose title it
+   guessed, shows its warnings and a one-line box for a correction, which goes back to it with a
+   new run.
 
 A fix runs in one of two modes, picked by whether `CLAUDE_CODE_OAUTH_TOKEN` is set in `.env`:
 **basic** (plain scripts, no account needed) or **AI** (headless Claude Code on the Claude
@@ -78,12 +79,25 @@ listening, reading, measuring or looking up a title is left to the AI doctor.
 | junk (`._*`, `.DS_Store`) | deleted while the item is fixed | the same |
 | `sidecar-subs`, `sidecar-audio` | needs AI | muxed in after a language, charset and sync check |
 | `untagged-audio`, `untagged-subs` | needs AI | language found by listening or reading |
-| `dvd-structure`, `bluray-structure`, `disc-image` | needs AI | converted to one MKV |
-| `episode-unparsed` | needs AI | renumbered, checked against the season's episode count |
-| `jellyfin-unmatched`, `series-split`, `series-empty`, `misplaced` marked `review` | needs AI | title looked up, renamed or rematched |
-| `unreadable`, `no-audio` | needs AI | diagnosed; usually a question for the owner |
-| subtitles out of sync, garbled Cyrillic, a plausible but wrong match | needs AI | the audit cannot see these; checked while fixing |
-| the owner's note on the page | not offered | the answer to what the doctor asked |
+| `dvd-structure`, `bluray-structure` | needs AI | converted to one MKV; an episode disc is split and numbered by TMDB's runtimes |
+| `disc-image` | needs AI | left with a warning: mounting needs root. Converted once the doctor runs in its own container (#12) |
+| `episode-unparsed` | needs AI | renumbered by TMDB's episode list; specials go to `Season 00` |
+| `jellyfin-unmatched`, `series-split`, `series-empty`, `misplaced` marked `review` | shown as a problem, needs AI | the title is worked out from names, tags, runtime, languages and TMDB, renamed and matched, with a confidence |
+| `jellyfin-missing` | shown, nothing to do | rescan; on an old item, the reason Jellyfin skips it is fixed |
+| `video-codec` (AV1, Hi10P, anything unusual) | shown as a warning | the same: never re-encoded |
+| `unreadable`, `no-audio` | needs AI | diagnosed; the cause goes in the report |
+| `no-video`, `incomplete`, `missing` | shown, nothing to do | the same |
+| `container`, old codecs that play, `no-russian`, `season-as-series` | not shown (`info`) | the same |
+| subtitles out of sync, a different cut included | needs AI | measured with ffsubsync and corrected, in segments for a different cut |
+| a dub out of sync | needs AI | constant shift corrected; a stretch that needs a re-encode is left with a warning |
+| garbled Cyrillic subtitles | needs AI | converted to UTF-8 |
+| a film that came in parts | needs AI | joined into one file |
+| release-group track names, Russian tracks not first | needs AI | named and reordered while the file is remuxed anyway |
+| a plausible but wrong Jellyfin match | needs AI | the audit cannot see it; checked while fixing |
+| the owner's note on the page | not offered | a correction, usually the real title |
+
+Nothing ever waits for an answer: the AI doctor decides and says how sure it is, and anything the
+owner should know is a warning on the item.
 
 The app keeps the same list as `BASIC_FIXES` in `features/library/models.py`, and a test keeps the
 two in step. The health page marks each problem in its guide as automatic or "needs AI", and
@@ -104,17 +118,24 @@ one run and not one a night. The button ignores that rule.
 ## The report and the owner's note
 
 The worker passes `scripts/media-doctor-report.schema.json` to `claude -p --json-schema`, so a fix
-ends in structured fields (outcome, what was wrong, what changed, what is needed from the owner)
-and not prose. The basic doctor prints the same fields in the same JSON shape as `claude -p`. They
-are stored in `jobs.report_json` and the page renders them; `Report` in `models.py` is the same
-shape and a test keeps the two in step. The worker adds the torrents it removed to
-`torrents_dropped`.
+ends in structured fields (outcome, what was wrong, what changed, warnings, how sure the doctor is
+of the title, and the error that stopped it, if any) and not prose. The basic doctor prints the
+same fields in the same JSON shape as `claude -p`. They are stored in `jobs.report_json` and the
+page renders them; `Report` in `models.py` is the same shape and a test keeps the two in step. The
+worker adds the torrents it removed to `torrents_dropped`. A report also says where the item is now
+(`path`); when the doctor renamed or moved it, the queue files the job under the new path, so the
+page and the "tried once" rule follow the item.
 
-`needs_you` is how the doctor asks. The page shows it on the item with a text box. What is typed
-there is stored as the `note` of a new fix job and reaches the agent through the job file.
+The doctor never asks. The page shows a `medium` or `low` title confidence and the warnings on the
+item, with a text box. When the renamed item is clean and no longer listed, the box sits under that
+run's report in the history. What is typed there, usually the real title, is stored as the `note`
+of a new fix job and reaches the agent through the job file.
 
-Findings marked `info` (old containers, unusual codecs, junk files, season-named folders, no
-Russian track) never reach the page. They are for an interactive run of the skill.
+When a run fails, the page shows the real error: the end of `claude`'s or `fix.py`'s stderr, or the
+error the agent reported with the command and path it came from.
+
+Findings marked `info` (old containers and codecs that play everywhere, junk files, season-named
+folders, no Russian track) never reach the page. They are for an interactive run of the skill.
 
 ## What a fix costs
 
@@ -209,7 +230,7 @@ Fix jobs run with permission prompts off, so the limits come from the account an
 | See what the worker did | `journalctl -u media-doctor -e`, or the reports on `/library/health` |
 | Run a check now | the button, or `curl -X POST http://127.0.0.1:$HTTP_PORT/library/audit` |
 | Change the model | `MEDIA_DOCTOR_MODEL=` in `.env` (default `sonnet`) |
-| Change the per-fix time limit | `MEDIA_DOCTOR_FIX_TIMEOUT=` in `.env` (default `6h`) |
+| Change the per-fix time limit | `MEDIA_DOCTOR_FIX_TIMEOUT=` in `.env` (default `30m`) |
 | Move the nightly check | `MEDIA_DOCTOR_AUDIT_AT=` in `.env` (default `04:30`), then re-run the install script |
 | Stop the worker, checks and fixes alike | `sudo systemctl disable --now media-doctor.path` |
 | Stop the nightly check | `sudo systemctl disable --now media-doctor-audit.timer` |

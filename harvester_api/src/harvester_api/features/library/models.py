@@ -1,18 +1,20 @@
 from datetime import datetime, timedelta
 from pathlib import PurePosixPath
-from typing import Literal
+from typing import Any, Literal, cast
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 Severity = Literal["fix", "review", "info"]
 JobKind = Literal["fix", "audit"]
 JobSource = Literal["download", "button", "timer", "auto"]
 JobStatus = Literal["queued", "running", "done", "failed"]
 Outcome = Literal["fixed", "partly_fixed", "unchanged"]
+Confidence = Literal["", "high", "medium", "low"]
 
 SEVERITIES: tuple[Severity, ...] = ("fix", "review", "info")
 ACTIONABLE: tuple[Severity, ...] = ("fix", "review")
 UNTOUCHABLE_CODES = frozenset({"incomplete", "missing"})
+WARNING_CODES = frozenset({"video-codec"})
 LOSSLESS_REVIEW_CODES = frozenset({"default-audio", "untagged-audio", "untagged-subs", "extras-folder"})
 BASIC_FIXES: frozenset[tuple[str, Severity]] = frozenset(
     {("default-audio", "review"), ("extras-folder", "review"), ("misplaced", "fix")}
@@ -30,7 +32,13 @@ class Finding(BaseModel):
     def basic(self) -> bool:
         return (self.code, self.severity) in BASIC_FIXES
 
+    @property
+    def fixable(self) -> bool:
+        return self.severity in ACTIONABLE and self.code not in WARNING_CODES
+
     def fixed_unattended(self, *, ai: bool) -> bool:
+        if not self.fixable:
+            return False
         if not ai:
             return self.basic
         return self.severity == "fix" or self.code in LOSSLESS_REVIEW_CODES
@@ -60,7 +68,11 @@ class AuditItem(BaseModel):
     @property
     def fixable(self) -> bool:
         codes = {finding.code for finding in self.findings}
-        return self.severity in ACTIONABLE and not codes & UNTOUCHABLE_CODES
+        return any(finding.fixable for finding in self.findings) and not codes & UNTOUCHABLE_CODES
+
+    @property
+    def needs_ai(self) -> bool:
+        return self.fixable and any(finding.fixable and not finding.basic for finding in self.findings)
 
     def fixable_by(self, *, ai: bool) -> bool:
         return self.fixable and (ai or any(finding.basic for finding in self.findings))
@@ -70,7 +82,7 @@ class AuditItem(BaseModel):
 
     @property
     def problems(self) -> str:
-        codes = {finding.code for finding in self.findings if finding.severity in ACTIONABLE}
+        codes = {finding.code for finding in self.findings if finding.fixable}
         return ",".join(sorted(codes))
 
 
@@ -83,13 +95,26 @@ class Audit(BaseModel):
 class Report(BaseModel):
     outcome: Outcome
     title: str = ""
+    path: str = ""
+    confidence: Confidence = ""
     summary: str = ""
     was: list[str] = Field(default_factory=list)
     did: list[str] = Field(default_factory=list)
     checked: list[str] = Field(default_factory=list)
     left_alone: list[str] = Field(default_factory=list)
-    needs_you: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    error: str = ""
     torrents_dropped: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def old_questions_become_warnings(cls, data: object) -> object:
+        if not isinstance(data, dict):
+            return data
+        report = {**cast("dict[str, Any]", data)}
+        if "needs_you" in report:
+            report["warnings"] = [*report.get("warnings", []), *report.pop("needs_you")]
+        return report
 
 
 class Job(BaseModel):
@@ -163,6 +188,10 @@ class Health(BaseModel):
             severity: frozenset(code for code, basic_severity in BASIC_FIXES if basic_severity == severity)
             for severity in ACTIONABLE
         }
+
+    @property
+    def warning_codes(self) -> frozenset[str]:
+        return WARNING_CODES
 
     @property
     def busy_paths(self) -> set[str]:

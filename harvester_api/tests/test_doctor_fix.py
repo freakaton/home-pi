@@ -8,7 +8,7 @@ import audit
 import fix
 import pytest
 
-from harvester_api.features.library.models import BASIC_FIXES, Report
+from harvester_api.features.library.models import BASIC_FIXES, WARNING_CODES, Report
 
 JAPANESE_FIRST = [
     audit.Stream("video", "h264", "", "", default=True, pix_fmt="yuv420p"),
@@ -49,6 +49,17 @@ def touch(path: Path) -> Path:
 
 def test_the_page_and_the_scripts_agree_on_what_needs_no_ai() -> None:
     assert fix.BASIC_FIXES == BASIC_FIXES
+    assert fix.WARNING_CODES == WARNING_CODES
+
+
+def test_an_unusual_codec_is_a_warning_and_not_work_for_the_ai_doctor(
+    library: Path, streams: dict[str, list[audit.Stream]]
+) -> None:
+    film = touch(library / "Movies" / "Perfect Blue (1997).mkv")
+    streams[film.name] = [audit.Stream("video", "av1", "", "", default=True, pix_fmt="yuv420p"), *RUSSIAN_FIRST[1:]]
+    report = fix.repair(film, audit.Context())
+    assert report.warnings == ["unusual video codec av1 — may not play on every device."]
+    assert (report.outcome, report.left_alone, report.summary) == ("unchanged", [], "Nothing to fix.")
 
 
 def test_the_russian_track_becomes_the_only_default() -> None:
@@ -73,7 +84,7 @@ def test_a_series_in_movies_moves_to_tv_shows(library: Path) -> None:
     report = fix.repair(item, audit.Context())
     assert not item.exists()
     assert (library / "TV_Shows" / "Show.S01.1080p" / "Show.S01E01.mkv").exists()
-    assert (report.outcome, report.title) == ("fixed", "Show.S01.1080p")
+    assert (report.outcome, report.title, report.path) == ("fixed", "Show.S01.1080p", "TV_Shows/Show.S01.1080p")
     assert report.did == ["Moved the series from Movies to TV_Shows."]
 
 
@@ -114,13 +125,13 @@ def test_an_error_on_the_disk_ends_up_in_the_report(library: Path, monkeypatch: 
     touch(show / "Season 01" / "Show S01E01.mkv")
     touch(show / "Bonus" / "Making of.mkv")
 
-    def read_only(_self: Path, _target: Path) -> Path:
-        raise PermissionError(13, "Permission denied")
+    def read_only(self: Path, _target: Path) -> Path:
+        raise PermissionError(13, "Permission denied", str(self))
 
     monkeypatch.setattr(Path, "rename", read_only)
     report = fix.repair(show, audit.Context())
     assert report.outcome == "unchanged"
-    assert report.left_alone == ["Stopped on an error: Permission denied."]
+    assert report.error == f"Stopped while renaming the extras folder: [Errno 13] Permission denied: '{show / 'Bonus'}'"
 
 
 @pytest.mark.usefixtures("streams")
@@ -170,12 +181,43 @@ def test_a_failed_track_edit_is_reported_not_hidden(
     streams[film.name] = JAPANESE_FIRST
 
     def failing(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-        return subprocess.CompletedProcess(command, 2)
+        said = "The file is being analyzed.\nError: The file could not be opened for writing.\n"
+        return subprocess.CompletedProcess(command, 2, stdout=said, stderr="")
 
     monkeypatch.setattr(fix.subprocess, "run", failing)
     report = fix.repair(film, audit.Context())
     assert report.outcome == "unchanged"
-    assert report.left_alone == ["Could not change the default audio track of Perfect Blue (1997).mkv."]
+    assert report.error == f"mkvpropedit failed on {film}: Error: The file could not be opened for writing."
+
+
+def test_a_silent_failure_still_names_the_exit_code(
+    library: Path, streams: dict[str, list[audit.Stream]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    films = [touch(library / "Movies" / "Film" / f"part{n}.mkv") for n in (1, 2)]
+    for film in films:
+        streams[film.name] = JAPANESE_FIRST
+
+    def failing(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(command, 2, stdout="", stderr="")
+
+    monkeypatch.setattr(fix.subprocess, "run", failing)
+    report = fix.repair(library / "Movies" / "Film", audit.Context())
+    assert report.error == "\n".join(f"mkvpropedit failed on {film}: exit 2" for film in films)
+
+
+@pytest.mark.parametrize(
+    ("codec", "pix_fmt", "severity"),
+    [
+        ("h264", "yuv420p", None),
+        ("mpeg4", "yuv420p", "info"),
+        ("av1", "yuv420p10le", "review"),
+        ("h264", "yuv420p10le", "review"),
+    ],
+)
+def test_only_codecs_that_may_not_play_are_shown_as_a_warning(codec: str, pix_fmt: str, severity: str | None) -> None:
+    streams = [audit.Stream("video", codec, "", "", default=True, pix_fmt=pix_fmt)]
+    found = audit.video_findings(Path("film.mkv"), streams)
+    assert [finding.severity for finding in found] == ([severity] if severity else [])
 
 
 def test_only_mkv_files_get_their_tracks_edited(library: Path, streams: dict[str, list[audit.Stream]]) -> None:

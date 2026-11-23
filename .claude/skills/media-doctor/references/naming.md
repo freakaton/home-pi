@@ -38,8 +38,9 @@ curl -sG "https://api.themoviedb.org/3/search/movie" --data-urlencode "query=The
 
 Use `search/tv` with `first_air_date_year` for series. When the file name does not say what the
 title is, look inside before searching: the `title` tag (`ffprobe -show_entries format_tags=title`),
-the duration, the audio languages, the episode count. If it is still not clear, ask — a confident
-wrong rename is worse than an unmatched item.
+the duration, the audio languages, the episode count. If it is still not clear, take the most likely
+match, give it `low` confidence and say in the warnings what makes you unsure (SKILL.md, "Identity
+is yours to decide").
 
 ## Renaming
 
@@ -61,7 +62,8 @@ The audit marks it `fix` when the evidence is plain (numbered episode files, or 
 videos in one folder, under `Movies`) and
 `review` when it is a guess: a single unnumbered video in `TV_Shows` is usually a film, but can be
 a one-off special or the first episode of something. Settle a `review` by looking the title up on
-TMDB (`search/movie` and `search/tv`) and by the runtime; ask only if both come back plausible.
+TMDB (`search/movie` and `search/tv`) and by the runtime. If both come back plausible, go by the
+runtime and the episode count and mark the title `medium` or `low`.
 
 Moving is lossless:
 
@@ -135,7 +137,8 @@ skips it. Rename to `Show Name S01E02.mkv`, keeping any episode title after it. 
 numbering from what is there — a bare `02`, `Ep 2`, `Серия 2`, absolute numbering across seasons —
 and check the episode count against TMDB's season
 (`/3/tv/<id>/season/<n>` → `.episodes | length`). When the counts disagree (double episodes, a
-different broadcast order, specials mixed in), ask rather than force a mapping.
+different broadcast order, specials mixed in), map by TMDB's episode runtimes and titles, file
+specials under `Season 00`, and say in the warnings which episodes you were unsure of.
 
 Many renames: generate the full old → new list, show it, then apply it with a loop. Do not hand-type
 dozens of commands.
