@@ -21,7 +21,7 @@ REPORT_SCHEMA = SCRIPTS / "media-doctor-report.schema.json"
 
 MOVIES = "/media/Movies"
 SHOWS = "/media/TV_Shows"
-LOOSE_AUDIO = f"{MOVIES}/Stranger Than Fiction"
+LOOSE_AUDIO = f"{MOVIES}/His Girl Friday"
 WRONG_DEFAULT = f"{MOVIES}/perfect_blue.mkv"
 OLD_CODEC = f"{MOVIES}/Old.Codec.avi"
 STRANGE_CODEC = f"{MOVIES}/Strange.Codec.mkv"
@@ -31,7 +31,7 @@ FRESH_DOWNLOAD = f"{SHOWS}/Fresh.Show.S01.1080p"
 AUDIT = Audit(
     notes=["transmission unavailable — seeding status unknown"],
     items=[
-        AuditItem(path=f"{SHOWS}/Twin Peaks (1990)", kind="show", videos=30),
+        AuditItem(path=f"{SHOWS}/Sherlock Holmes (1954)", kind="show", videos=30),
         AuditItem(
             path=f"{SHOWS}/Elfen Lied",
             kind="show",
@@ -60,7 +60,7 @@ AUDIT = Audit(
             kind="movie",
             videos=1,
             torrent="#16",
-            jellyfin="Stranger Than Fiction (2006) tmdb:1262",
+            jellyfin="His Girl Friday (1940) tmdb:3085",
             findings=[
                 Finding(code="sidecar-audio", severity="fix", detail="2 loose audio file(s)"),
                 Finding(code="junk", severity="info", detail="1 macOS/Samba leftover file(s)"),
@@ -77,8 +77,8 @@ AUDIT = Audit(
 
 REPORT = Report(
     outcome="partly_fixed",
-    title="Stranger Than Fiction (2006)",
-    path="Movies/Stranger Than Fiction",
+    title="His Girl Friday (1940)",
+    path="Movies/His Girl Friday",
     confidence="low",
     summary="Both loose tracks are inside the film now.",
     was=["Two audio tracks sat next to the film."],
@@ -170,8 +170,8 @@ def waiting() -> list[Job]:
 @pytest.mark.parametrize(
     "path",
     [
-        f"{MOVIES}/Stranger Than Fiction",
-        f"{MOVIES}/Shou.Trumana.1998.BDRip.AVC.[All.Films].mkv",
+        f"{MOVIES}/His Girl Friday",
+        f"{MOVIES}/Noch.zhivykh.mertvetsov.1968.BDRip.AVC.mkv",
         f"{SHOWS}/Клиника (2001)",
     ],
 )
@@ -370,13 +370,13 @@ def test_health_page_lists_flagged_items_worst_first_in_one_list(client: TestCli
     page = client.get("/library/health/panel").text
     listed = [
         page.index('class="item is-fix"'),
-        page.index("Stranger Than Fiction"),
+        page.index("His Girl Friday"),
         page.index('class="item is-review"'),
         page.index("perfect_blue.mkv"),
     ]
     assert listed == sorted(listed)
     assert page.count('class="items"') == 1
-    assert "Twin Peaks" not in page
+    assert "Sherlock Holmes" not in page
     assert "<b>1</b> need fixing" in page
     assert "<b>3</b> worth a look" in page
     assert "transmission unavailable" in page
@@ -466,7 +466,7 @@ def test_a_guessed_title_is_flagged_and_takes_a_correction(client: TestClient, a
     history = page[page.index('class="panel history"') : page.index('id="found"')]
     assert '<span class="sev is-review">warning</span>' in history
     card = page[page.index('class="item is-fix"') :]
-    assert "Best guess: Stranger Than Fiction (2006). Check the title." in card
+    assert "Best guess: His Girl Friday (1940). Check the title." in card
     assert "<li>Two films share this name; picked the 2006 one by its runtime.</li>" in card
     assert f'<form class="hint" data-hint="{LOOSE_AUDIO}">' in card
     assert f'data-fix="{LOOSE_AUDIO}"' not in card
@@ -480,23 +480,23 @@ def renamed_by_the_doctor(audited: Path, moved: str) -> Job:
 
 def test_a_renamed_item_keeps_its_report_and_is_not_fixed_again(client: TestClient, audited: Path) -> None:
     client.post("/library/doctor", data={"path": LOOSE_AUDIO})
-    job = renamed_by_the_doctor(audited, "Movies/Stranger Than Fiction (2006).mkv")
-    new_path = f"{MOVIES}/Stranger Than Fiction (2006).mkv"
+    job = renamed_by_the_doctor(audited, "Movies/His Girl Friday (1940).mkv")
+    new_path = f"{MOVIES}/His Girl Friday (1940).mkv"
     assert job.path == new_path
     after = AUDIT.model_copy(deep=True)
     next(item for item in after.items if item.path == LOOSE_AUDIO).path = new_path
     save_audit(audited, after)
     page = client.get("/library/health/panel").text
     card = page[page.index('class="item is-fix"') :]
-    assert "Best guess: Stranger Than Fiction (2006). Check the title." in card
+    assert "Best guess: His Girl Friday (1940). Check the title." in card
     assert f'<form class="hint" data-hint="{new_path}">' in card
     assert new_path not in {queued["path"] for queued in client.post("/library/autofix").json()}
 
 
 def test_a_guessed_title_that_left_the_list_can_still_be_corrected(client: TestClient, audited: Path) -> None:
     client.post("/library/doctor", data={"path": LOOSE_AUDIO})
-    renamed_by_the_doctor(audited, "Movies/Stranger Than Fiction (2006).mkv")
-    new_path = f"{MOVIES}/Stranger Than Fiction (2006).mkv"
+    renamed_by_the_doctor(audited, "Movies/His Girl Friday (1940).mkv")
+    new_path = f"{MOVIES}/His Girl Friday (1940).mkv"
     clean = AUDIT.model_copy(deep=True)
     clean.items = [item for item in clean.items if item.path != LOOSE_AUDIO]
     save_audit(audited, clean)

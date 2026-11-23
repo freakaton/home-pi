@@ -2,7 +2,7 @@
 
 Jellyfin decides what a film or series is from its path, and Infuse shows that decision. Names
 matter only as far as they change it. The audit prints Jellyfin's verdict beside each item
-(`jellyfin: Easy A (2010) tmdb:37735`); read it against the folder name — a confident match to the
+(`jellyfin: Nosferatu (1922) tmdb:653`); read it against the folder name — a confident match to the
 wrong title is as bad as no match and only a reader can spot it.
 
 Contents: what Jellyfin wants · renaming · in the wrong library · wrong or missing match · one show
@@ -18,13 +18,13 @@ TV_Shows/Show Name (Year)/Season 00/Show Name S00E01.mkv        specials
 TV_Shows/Show Name (Year)/extras/Opening.mkv                    not an episode
 ```
 
-- The title is what Jellyfin's lookup calls it. Transliterated Russian (`Shou.Trumana`,
-  `Superperchi`) and abbreviations (`HB`, `ПМ_Противостояние`) are what Jellyfin fails on; release
-  tags and dots are mostly harmless.
+- The title is what Jellyfin's lookup calls it. Transliterated Russian (`Noch.zhivykh.mertvetsov`,
+  `Bronenosets.Potemkin`) and abbreviations (`NOTLD`, `ЧСК_Вертов`) are what Jellyfin fails on;
+  release tags and dots are mostly harmless.
 - The year disambiguates remakes and same-named titles. Always include it when you rename.
-- `[tmdbid-37165]` anywhere in a film's file name or a show's folder name forces the match. Use it
+- `[tmdbid-653]` anywhere in a film's file name or a show's folder name forces the match. Use it
   when the right title still mismatches — a remake, a title shared by several works.
-- A season folder may keep its release name (`Parks.and.Recreation.S03.1080p…`); Jellyfin takes the
+- A season folder may keep its release name (`Sherlock.Holmes.1954.S01.1080p…`); Jellyfin takes the
   season from the `SxxEyy` in the episode files. The top-level folder is the one that counts.
 
 Look a title up through Jellyfin, which searches TMDB with its own key, so no TMDB account is
@@ -36,7 +36,7 @@ JF=http://127.0.0.1:8096/jellyfin
 JK=${JELLYFIN_API_KEY:-$(grep '^JELLYFIN_API_KEY=' .env | cut -d= -f2)}   # from the repo root
 JA="Authorization: MediaBrowser Token=\"$JK\""
 curl -s -X POST -H "$JA" -H 'Content-Type: application/json' "$JF/Items/RemoteSearch/Movie" \
-  -d '{"SearchInfo":{"Name":"The Truman Show","Year":1998}}' \
+  -d '{"SearchInfo":{"Name":"Night of the Living Dead","Year":1968}}' \
   | jq -r '.[:5][] | [.ProviderIds.Tmdb, .Name, .ProductionYear, .Overview[:80]] | @tsv'
 ```
 
@@ -99,10 +99,10 @@ In order of preference:
 
    ```bash
    curl -s -H "$JA" "$JF/Items?recursive=true&includeItemTypes=Movie,Series&fields=Path,ProviderIds" \
-     | jq -r '.Items[] | [.Id, .Name, .ProviderIds.Tmdb, .Path] | @tsv' | grep -F "Shou.Trumana"
+     | jq -r '.Items[] | [.Id, .Name, .ProviderIds.Tmdb, .Path] | @tsv' | grep -F "Noch.zhivykh.mertvetsov"
    curl -s -X POST -H "$JA" -H 'Content-Type: application/json' \
      "$JF/Items/RemoteSearch/Apply/$ITEM_ID?replaceAllImages=true" \
-     -d '{"Name":"The Truman Show","ProductionYear":1998,"ProviderIds":{"Tmdb":"37165"}}'
+     -d '{"Name":"Night of the Living Dead","ProductionYear":1968,"ProviderIds":{"Tmdb":"10331"}}'
    ```
 
    Apply what the lookup returned. Use `RemoteSearch/Apply`, not a plain item update: updating
