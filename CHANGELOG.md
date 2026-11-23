@@ -31,6 +31,9 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
   `default-audio` is checked in `dub` mode only.
 - Jellyfin fetches metadata in `METADATA_LANGUAGE` and `METADATA_COUNTRY` (default `en`, `US`);
   the app sets them on the server and every library before each rescan.
+- Every language the app and the doctor know is in one file, `domain/languages.json`: its codes and
+  its name in each UI language. The app refuses to start with a language code that is not there.
+- `UI_LANGUAGE` picks the page's language from `web/i18n/locales`; only `en` exists so far.
 
 ### Migration
 

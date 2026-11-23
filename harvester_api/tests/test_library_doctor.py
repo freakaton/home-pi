@@ -368,9 +368,9 @@ def test_health_page_before_any_audit(client: TestClient) -> None:
 @pytest.mark.usefixtures("doctor_dir")
 def test_health_guide_names_the_configured_languages(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "audio_languages", ["rus", "eng"])
-    monkeypatch.setattr(settings, "subtitle_languages", ["eng", "xyz"])
+    monkeypatch.setattr(settings, "subtitle_languages", ["eng", "jpn"])
     guide = client.get("/library/health").text
-    assert "no audio or subtitles in your languages (Russian, English, xyz)" in guide
+    assert "no audio or subtitles in your languages (Russian, English, Japanese)" in guide
     assert "Playback starts in another language" not in guide
     monkeypatch.setattr(settings, "language_mode", "dub")
     guide = client.get("/library/health").text

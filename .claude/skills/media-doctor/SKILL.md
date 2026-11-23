@@ -20,7 +20,8 @@ no argument, ask what to look at rather than auditing everything.
   is in the stack's `.env`, relative to the repo; an unattended run has it in its environment as an
   absolute path. The containers (Transmission, Jellyfin) see the same folder as `/media`.
 - The owner's languages are in the stack's `.env` (in the environment on an unattended run):
-  `AUDIO_LANGUAGES` and `SUBTITLE_LANGUAGES`, ISO 639-2 codes, most preferred first (default
+  `AUDIO_LANGUAGES` and `SUBTITLE_LANGUAGES`, ISO 639-2 codes from
+  `harvester_api/src/harvester_api/domain/languages.json`, most preferred first (default
   `eng`), and `LANGUAGE_MODE`, `original` (default) or `dub`. They decide track order and default
   flags; see "What a finished item looks like".
 - Jellyfin is a headless metadata index; Infuse (Apple devices) is the player and shows whatever
@@ -66,7 +67,8 @@ unattended worker and an interactive run are different users cleaning up after e
    ```
 
    It takes `MEDIA_ROOT` and the language settings from the environment or from `.env` in the
-   current folder, so run it from the repo root.
+   current folder, and the language codes from `harvester_api/src/harvester_api/domain/languages.json`,
+   so run it from the repo root.
 
    No path means the whole library; `--all` also lists clean items; `--json` for machine use. Each
    item comes back with its Transmission torrent id, what Jellyfin thinks it is, and findings marked

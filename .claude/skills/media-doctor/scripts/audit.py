@@ -29,16 +29,22 @@ def stack_value(key: str) -> str:
     return ""
 
 
-BIBLIOGRAPHIC_CODES = {
-    "sqi": "alb", "hye": "arm", "eus": "baq", "mya": "bur", "zho": "chi", "ces": "cze", "nld": "dut",
-    "fra": "fre", "kat": "geo", "deu": "ger", "ell": "gre", "isl": "ice", "mkd": "mac", "mri": "mao",
-    "msa": "may", "fas": "per", "ron": "rum", "slk": "slo", "bod": "tib", "cym": "wel",
-}  # fmt: skip
+LANGUAGES_FILE = Path("harvester_api/src/harvester_api/domain/languages.json")
+
+
+def language_codes() -> dict[str, str]:
+    if not LANGUAGES_FILE.exists():
+        return {}
+    catalog = json.loads(LANGUAGES_FILE.read_text())
+    return {code: language["iso639_2"][0] for language in catalog for code in language["iso639_2"]}
+
+
+LANGUAGE_CODES = language_codes()
 
 
 def language_code(code: str) -> str:
     code = code.strip().lower()
-    return BIBLIOGRAPHIC_CODES.get(code, code)
+    return LANGUAGE_CODES.get(code, code)
 
 
 def languages(value: str) -> list[str]:

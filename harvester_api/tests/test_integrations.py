@@ -8,7 +8,7 @@ import pytest
 from harvester_api.integrations.jellyfin import JellyfinClient
 from harvester_api.integrations.prowlarr import ProwlarrClient
 from harvester_api.integrations.transmission import SESSION_HEADER, TransmissionClient
-from harvester_api.settings import Settings, settings
+from harvester_api.settings import settings
 
 from .conftest import Handler
 
@@ -147,7 +147,3 @@ async def test_prowlarr_searches_one_indexer_for_the_query() -> None:
     assert seen[0].url.params["query"] == "nosferatu"
     assert seen[0].url.params["indexerIds"] == "7"
     assert (hit.title, hit.size_bytes, hit.seeders) == ("Nosferatu 1922", 700, 3)
-
-
-def test_languages_in_env_are_a_comma_separated_list() -> None:
-    assert Settings(prowlarr_api_key="", audio_languages="RUS, eng,").audio_languages == ["rus", "eng"]  # pyright: ignore[reportArgumentType]

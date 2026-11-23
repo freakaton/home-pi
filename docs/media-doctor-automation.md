@@ -76,7 +76,10 @@ The doctor follows the languages in `.env`:
 | `LANGUAGE_MODE` | `original` | `original`: playback starts on the film's own audio. `dub`: on the first of `AUDIO_LANGUAGES` the file has |
 | `METADATA_LANGUAGE`, `METADATA_COUNTRY` | `en`, `US` | what Jellyfin fetches titles, overviews and ratings in |
 
-`ger` and `deu`, `fre` and `fra` and the other ISO 639-2 pairs count as the same language. The
+Every language the doctor knows is in `harvester_api/src/harvester_api/domain/languages.json`:
+its ISO 639-2 codes (`ger` and `deu` count as the same language, the first is the one written into
+files), its ISO 639-1 code and its name in each UI language. The app refuses to start with a code
+that is not there; to support another language, add a line to that file. The
 audit can only check the default track in `dub` mode: which track is the original is not in the
 tags, so in `original` mode the AI doctor works it out while it remuxes. An item with no audio in
 `AUDIO_LANGUAGES` and no subtitles in `SUBTITLE_LANGUAGES` gets `no-preferred-language` (`info`).

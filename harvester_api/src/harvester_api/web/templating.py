@@ -7,8 +7,9 @@ from typing import Any
 
 from fastapi.templating import Jinja2Templates
 
+from harvester_api.domain.languages import language
 from harvester_api.settings import settings
-from harvester_api.web.i18n import DEFAULT_LANG, Lang, translator
+from harvester_api.web.i18n import Lang, translator
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -47,9 +48,8 @@ def approx_usd(value: float) -> str:
     return f"< ${CENT}" if 0 < value < CENT else f"${value:.2f}"
 
 
-def language_names(codes: list[str], t: Callable[[str], str]) -> str:
-    names = [t(f"language.{code}") for code in codes]
-    return ", ".join(name if name != f"language.{code}" else code for code, name in zip(codes, names, strict=True))
+def language_names(codes: list[str], ui_language: Lang) -> str:
+    return ", ".join(language(code).name(ui_language) for code in codes)
 
 
 templates.env.globals["static_url"] = static_url  # pyright: ignore[reportArgumentType]
@@ -72,9 +72,9 @@ class TemplateContext:
 
 
 def base_context(section_key: str | None = None) -> TemplateContext:
-    t = translator(DEFAULT_LANG)
+    t = translator(settings.ui_language)
     return TemplateContext(
-        lang=DEFAULT_LANG,
+        lang=settings.ui_language,
         brand=settings.brand,
         section=t(section_key) if section_key else None,
         t=t,

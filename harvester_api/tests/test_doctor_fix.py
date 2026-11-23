@@ -8,6 +8,7 @@ import audit
 import fix
 import pytest
 
+from harvester_api.domain.languages import BY_CODE
 from harvester_api.features.library.models import BASIC_FIXES, WARNING_CODES, Report
 
 JAPANESE_FIRST = [
@@ -52,6 +53,10 @@ def touch(path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.touch()
     return path
+
+
+def test_the_audit_reads_the_same_language_codes_as_the_app() -> None:
+    assert {code: language.code for code, language in BY_CODE.items()} == audit.LANGUAGE_CODES
 
 
 def test_the_page_and_the_scripts_agree_on_what_needs_no_ai() -> None:

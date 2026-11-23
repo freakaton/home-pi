@@ -3,6 +3,9 @@ from typing import Annotated, Literal
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from harvester_api.domain.languages import language
+from harvester_api.web.i18n.langs import DEFAULT_LANG, Lang
+
 LanguageMode = Literal["dub", "original"]
 
 
@@ -10,6 +13,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=None, extra="ignore")
 
     brand: str = "Home Pi"
+    ui_language: Lang = DEFAULT_LANG
 
     prowlarr_url: str = "http://prowlarr:9696/prowlarr"
     prowlarr_api_key: str
@@ -34,9 +38,9 @@ class Settings(BaseSettings):
 
     @field_validator("audio_languages", "subtitle_languages", mode="before")
     @classmethod
-    def comma_separated(cls, value: str | list[str]) -> list[str]:
+    def known_languages(cls, value: str | list[str]) -> list[str]:
         codes = value.split(",") if isinstance(value, str) else value
-        return [code.strip().lower() for code in codes if code.strip()]
+        return [language(code).code for code in codes if code.strip()]
 
     @field_validator("doctor_ai", mode="before")
     @classmethod

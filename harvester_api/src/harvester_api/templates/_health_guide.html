@@ -17,8 +17,8 @@
   ],
 } %}
 {% set values = {
-  "default_audio": health.audio_languages | language_names(t),
-  "hidden": (health.audio_languages + health.subtitle_languages) | unique | list | language_names(t),
+  "default_audio": health.audio_languages | language_names(lang),
+  "hidden": (health.audio_languages + health.subtitle_languages) | unique | list | language_names(lang),
 } %}
 <details class="guide">
   <summary>{{ t("health.guide") }}</summary>

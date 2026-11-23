@@ -71,6 +71,7 @@ services:
     environment:
       - TZ=${TZ:-Etc/UTC}
       - BRAND=${BRAND:-Home Pi}
+      - UI_LANGUAGE=${UI_LANGUAGE:-en}
       - PROWLARR_API_KEY=${PROWLARR_API_KEY}
       - JELLYFIN_API_KEY=${JELLYFIN_API_KEY:-}
       - DOCTOR_AI=${CLAUDE_CODE_OAUTH_TOKEN:+true}
