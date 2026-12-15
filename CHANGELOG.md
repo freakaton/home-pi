@@ -7,6 +7,7 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
 
 ### Added
 
+- Applications can register optional FastAPI routers and dashboard tiles with `create_app(plugins=[...])`.
 - The stack connects itself on first start: Prowlarr gets a generated API key and opens under `/prowlarr`
   without a login dialog, Transmission runs `torrent-done.sh` after each download, and Jellyfin finishes
   its first-run wizard, gets Movies and TV Shows libraries, serves under `/jellyfin` and hands the app an

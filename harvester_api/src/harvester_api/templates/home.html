@@ -18,8 +18,8 @@
       <li>
         <a class="tool" href="{{ tool.href }}"{% if tool.external %} target="_blank" rel="noopener"{% endif %}>
           {{ glyph(tool.icon) }}
-          <span class="name">{{ t("tool." ~ tool.slug ~ ".name") }}{% if tool.external %} &#8599;{% endif %}</span>
-          <span class="desc">{{ t("tool." ~ tool.slug ~ ".desc") }}</span>
+          <span class="name">{{ tool.name or t("tool." ~ tool.slug ~ ".name") }}{% if tool.external %} &#8599;{% endif %}</span>
+          <span class="desc">{{ tool.description or t("tool." ~ tool.slug ~ ".desc") }}</span>
         </a>
       </li>
       {% endfor %}
