@@ -7,6 +7,10 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
 
 ### Added
 
+- `./setup.sh` sets home-pi up in the terminal: it checks Docker, asks where the library goes, your
+  languages, a Jellyfin name and password and whether the media doctor uses AI, writes `.env`, creates
+  the folders, starts the stack and prints the addresses to open. Run it again to change anything; its
+  log is in `DATA_ROOT/setup.log`.
 - The search page says when Prowlarr has no indexers switched on and links to Prowlarr to add one,
   instead of finishing an empty search without a word.
 - Applications can register optional FastAPI routers and dashboard tiles with `create_app(plugins=[...])`.

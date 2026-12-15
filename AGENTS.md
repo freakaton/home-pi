@@ -11,6 +11,8 @@
   `home`), each with its own router.
 - `.claude/skills/media-doctor/`: the skill that checks and repairs library items, plus
   `scripts/audit.py`, its read-only checker.
+- `setup.sh`: the terminal wizard that writes `.env` and starts the stack. It must run on bash 3.2
+  (macOS); `harvester_api/tests/test_setup_script.py` drives it with a fake `docker`.
 - `scripts/`: the Transmission download hook and the media-doctor worker, its watch loop and queue.
 
 ## Checks
