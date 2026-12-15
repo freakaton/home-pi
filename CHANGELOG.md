@@ -7,6 +7,11 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
 
 ### Added
 
+- `./setup.sh` sets home-pi up in the terminal: it checks Docker, asks where the library goes, your
+  languages, a Jellyfin name and password and whether the media doctor uses AI, writes `.env`, creates
+  the folders, starts the stack and prints the addresses to open. Run it again to change anything; its
+  log is in `DATA_ROOT/setup.log`. On macOS it picks port 8080, since Docker Desktop serves ports below
+  1024 only to the Mac itself, and it warns when other devices can't open the page.
 - The search page says when Prowlarr has no indexers switched on and links to Prowlarr to add one,
   instead of finishing an empty search without a word.
 - Applications can register optional FastAPI routers and dashboard tiles with `create_app(plugins=[...])`.
@@ -19,6 +24,9 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
 
 ### Changed
 
+- The library is mounted into Transmission, Jellyfin and the media doctor without `rshared`/`rslave`, so the
+  stack starts on Docker Desktop for macOS. A drive reconnected while the stack runs shows up after
+  `docker compose up -d` or a reboot.
 - Every Docker image is pinned to an exact version and digest, so `docker compose pull` gives the same stack
   until a Dependabot update is merged.
 - Containers now use the host's DNS; forcing public resolvers is opt-in via `docker-compose.override.yml` (see README).

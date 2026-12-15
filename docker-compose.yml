@@ -47,7 +47,7 @@ services:
     volumes:
       - ${DATA_ROOT:-./data}/config/transmission:/config
       - ./scripts:/scripts:ro
-      - ${MEDIA_ROOT:-./media}:/media:rshared
+      - ${MEDIA_ROOT:-./media}:/media
     ports:
       - "127.0.0.1:9091:9091"
       - "${TRANSMISSION_PEER_PORT:-51413}:${TRANSMISSION_PEER_PORT:-51413}"
@@ -65,7 +65,7 @@ services:
     volumes:
       - ${DATA_ROOT:-./data}/config/jellyfin:/config
       - ./scripts/jellyfin-entrypoint.sh:/home-pi/entrypoint.sh:ro
-      - ${MEDIA_ROOT:-./media}:/media:rslave
+      - ${MEDIA_ROOT:-./media}:/media
     ports:
       - "127.0.0.1:8096:8096"
 
@@ -127,7 +127,7 @@ services:
       - SUBTITLE_LANGUAGES=${SUBTITLE_LANGUAGES:-eng}
       - LANGUAGE_MODE=${LANGUAGE_MODE:-original}
     volumes:
-      - ${MEDIA_ROOT:-./media}:/media:rslave
+      - ${MEDIA_ROOT:-./media}:/media
       - ${DATA_ROOT:-./data}/data:/data
     depends_on:
       - harvester-api

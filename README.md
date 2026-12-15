@@ -42,22 +42,23 @@ as headless Claude Code and handles the rest. An item the doctor works on stops 
 
 ## Running it
 
-Every setting lives in `.env`, grouped by service; `.env.example` lists them all with their defaults.
-Out of the box the library is `./media/{Movies,TV_Shows}` and service state is `./data`; set
-`MEDIA_ROOT` and `DATA_ROOT` to put them elsewhere, such as an external drive.
+1. Install Docker: [Docker Desktop](https://docs.docker.com/desktop/) on macOS or Windows (on
+   Windows, run home-pi inside WSL), or [Docker Engine](https://docs.docker.com/engine/install/) on
+   Linux and Raspberry Pi OS.
+2. Download home-pi: `git clone https://github.com/freakaton/home-pi.git`, or download the ZIP from
+   GitHub and unpack it.
+3. In that folder, run `./setup.sh` (or `bash setup.sh`).
 
-1. Install Docker and clone this repo.
-2. `cp .env.example .env`, then set `TZ`, `JELLYFIN_ADMIN_PASSWORD`, `PUID`/`PGID` if your user is
-   not 1000, and your languages (`AUDIO_LANGUAGES`, `SUBTITLE_LANGUAGES`, `LANGUAGE_MODE`,
-   `METADATA_LANGUAGE`).
-3. Create the folders as that user: `mkdir -p media/Movies media/TV_Shows data/data` (or the same
-   under your `MEDIA_ROOT` and `DATA_ROOT`).
-4. `docker compose up -d --build`. On first start the app connects Prowlarr, Transmission and
-   Jellyfin itself: no keys to copy, and Jellyfin already has its Movies and TV Shows libraries.
-5. Open Prowlarr at `http://<host>/prowlarr/` and add your indexers. Sign in to Jellyfin at
-   `http://<host>/jellyfin/` with `JELLYFIN_ADMIN_USER` and `JELLYFIN_ADMIN_PASSWORD`.
-6. Optional: `DOCTOR_AUTH` with its credential in `.env` for the library doctor's AI mode, then
-   `docker compose up -d`.
+The script asks where to keep the library, which languages you watch in, a name and password for
+Jellyfin and Infuse, and whether the media doctor should use AI; Enter keeps the suggested answer.
+Then it saves `.env`, creates the folders, starts everything and prints the addresses to open on a
+phone, laptop or TV. The first build takes 10–20 minutes on a Raspberry Pi. On first start the app
+connects Prowlarr, Transmission and Jellyfin itself: no keys to copy, and Jellyfin already has its
+Movies and TV Shows libraries. Add your indexers in Prowlarr at `http://<host>/prowlarr/`.
+
+Run `./setup.sh` again to change any of it. Every setting lives in `.env`, and `.env.example` lists
+them all with their defaults; after editing `.env` by hand, run `docker compose up -d`. If something
+goes wrong, `DATA_ROOT/setup.log` (`./data/setup.log` by default) has the details for a bug report.
 
 The generated API keys live in `DATA_ROOT/data/keys`. Prowlarr skips its login for local addresses,
 so anyone on your network can read its key from the Prowlarr page; that fits the trusted-LAN stance
