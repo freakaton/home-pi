@@ -7,6 +7,8 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
 
 ### Added
 
+- The search page says when Prowlarr has no indexers switched on and links to Prowlarr to add one,
+  instead of finishing an empty search without a word.
 - Applications can register optional FastAPI routers and dashboard tiles with `create_app(plugins=[...])`.
 - The stack connects itself on first start: Prowlarr gets a generated API key and opens under `/prowlarr`
   without a login dialog, Transmission runs `torrent-done.sh` after each download, and Jellyfin finishes

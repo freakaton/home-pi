@@ -6,6 +6,8 @@ STRINGS: dict[str, str] = {
     "search.retry_min": "retry in {n} min",
     "search.retry_hours": "retry in {n} h",
     "search.prowlarr_down": "Prowlarr is not answering — search is down",
+    "search.no_indexers": "Prowlarr has no indexers switched on, so search has nowhere to look",
+    "search.add_indexer": "Add an indexer in Prowlarr",
     "search.trackers": "Trackers · {up} of {n} connected",
     "search.tracker_ok": "connected",
     "search.tracker_down": "unavailable",
