@@ -1,10 +1,11 @@
 import asyncio
 import logging
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterable, Sequence
 from contextlib import asynccontextmanager, suppress
+from typing import Protocol
 
 import httpx
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from .features.home.router import router as home_router
@@ -15,6 +16,7 @@ from .integrations.jellyfin import JellyfinClient
 from .integrations.jellyfin_setup import JellyfinSetupClient
 from .integrations.prowlarr import ProwlarrClient
 from .integrations.transmission import TransmissionClient
+from .web.nav import TOOLS, Tool
 from .web.templating import STATIC_DIR
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -40,11 +42,24 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
             await setup
 
 
-def create_app() -> FastAPI:
+class Plugin(Protocol):
+    @property
+    def router(self) -> APIRouter: ...
+
+    @property
+    def tools(self) -> Sequence[Tool]: ...
+
+
+def create_app(*, plugins: Iterable[Plugin] = ()) -> FastAPI:
     app = FastAPI(title="harvester-api", lifespan=lifespan)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     for router in ROUTERS:
         app.include_router(router)
+    tools = list(TOOLS)
+    for plugin in plugins:
+        app.include_router(plugin.router)
+        tools.extend(plugin.tools)
+    app.state.tools = tuple(tools)
     return app
 
 
