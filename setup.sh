@@ -190,9 +190,14 @@ port_in_use() {
 	(exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
 }
 
+# Docker Desktop on macOS serves ports below 1024 only to this computer, not to the rest of the network.
 free_web_port() {
-	local port
-	for port in 80 8080 8081 8888; do
+	local port ports="80 8080 8081 8888" os
+	os="$(platform)"
+	if [[ "${os}" == mac ]]; then
+		ports="8080 8081 8888"
+	fi
+	for port in ${ports}; do
 		if ! port_in_use "${port}"; then
 			echo "${port}"
 			return
@@ -836,10 +841,26 @@ start_home_pi() {
 	fi
 }
 
+say_if_unreachable() {
+	local os="$1" lan="$2" address="$3"
+	if [[ "${lan}" == "${UNKNOWN_ADDRESS}" ]] || curl -fsS -m 5 -o /dev/null "${address}/healthz" 2>/dev/null; then
+		return
+	fi
+	say ""
+	say "The page opens on this computer but not at ${address}/, so other devices can't reach it."
+	if [[ "${os}" == mac ]] && ((HTTP_PORT < 1024)); then
+		say "Docker Desktop on macOS serves ports below 1024 only to this computer. Run ./setup.sh again,"
+		say "answer y to the advanced settings and set the web page port to 8080."
+	else
+		say "Check that no firewall on this computer blocks port ${HTTP_PORT}."
+	fi
+}
+
 finish() {
-	local address
-	address="$(detect_lan_ip "$1")"
-	address="$(web_address "${address}")"
+	local lan address
+	lan="$(detect_lan_ip "$1")"
+	address="$(web_address "${lan}")"
+	say_if_unreachable "$1" "${lan}" "${address}"
 	say ""
 	say "All set. On a phone, laptop or TV on your home network, open ${address}/"
 	say "  Watch in Jellyfin at ${address}/jellyfin/ and sign in as ${JELLYFIN_ADMIN_USER}."

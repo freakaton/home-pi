@@ -49,7 +49,13 @@ def home_pi(tmp_path: Path) -> Path:
         shutil.copy(REPO / name, root / name)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    for name, body in (("docker", FAKE_DOCKER), ("df", FAKE_DF), ("curl", "#!/bin/sh\nexit 0\n")):
+    fakes = (
+        ("docker", FAKE_DOCKER),
+        ("df", FAKE_DF),
+        ("curl", "#!/bin/sh\nexit 0\n"),
+        ("ip", "#!/bin/sh\necho 1.1.1.1 via 10.0.0.1 dev eth0 src 10.0.0.5\n"),
+    )
+    for name, body in fakes:
         (bin_dir / name).write_text(body)
         (bin_dir / name).chmod(0o755)
     return root
@@ -245,3 +251,14 @@ def test_refusing_a_nearly_full_drive_offers_that_folder_again(home_pi: Path) ->
     assert done.returncode == 0, done.stdout + done.stderr
     assert f"Type a number or a folder [{films}]" in done.stdout
     assert env_lines(home_pi)["MEDIA_ROOT"] == films
+
+
+def test_a_page_other_devices_cannot_open_is_reported(home_pi: Path) -> None:
+    curl = home_pi.parent / "bin/curl"
+    curl.write_text('#!/bin/sh\ncase "$*" in *127.0.0.1*) exit 0 ;; esac\nexit 7\n')
+    (home_pi / ".env").write_text("HTTP_PORT=80\n")
+
+    done = run_setup(home_pi, FIRST_RUN)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "other devices can't reach it" in done.stdout
