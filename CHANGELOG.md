@@ -23,6 +23,9 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
 
 ### Changed
 
+- The library is mounted into Transmission, Jellyfin and the media doctor without `rshared`/`rslave`, so the
+  stack starts on Docker Desktop for macOS. A drive reconnected while the stack runs shows up after
+  `docker compose up -d` or a reboot.
 - Every Docker image is pinned to an exact version and digest, so `docker compose pull` gives the same stack
   until a Dependabot update is merged.
 - Containers now use the host's DNS; forcing public resolvers is opt-in via `docker-compose.override.yml` (see README).
