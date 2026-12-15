@@ -24,6 +24,9 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
 
 ### Changed
 
+- The media doctor goes by Transmission's progress to tell a download still running. A finished
+  torrent with skipped files no longer stays "still downloading" forever because of the `.part` files
+  it left; the doctor deletes them while it fixes the item.
 - The library is mounted into Transmission, Jellyfin and the media doctor without `rshared`/`rslave`, so the
   stack starts on Docker Desktop for macOS. A drive reconnected while the stack runs shows up after
   `docker compose up -d` or a reboot.

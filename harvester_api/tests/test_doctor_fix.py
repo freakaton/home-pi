@@ -326,6 +326,67 @@ def test_a_download_still_in_progress_is_not_touched(library: Path) -> None:
     assert report.left_alone == ["It is still downloading or no longer there."]
 
 
+def archive_like_item(library: Path) -> Path:
+    item = library / "Movies" / "The Great Train Robbery (1903)"
+    touch(item / "The Great Train Robbery (1903).mkv")
+    touch(item / "film_meta.xml.part")
+    touch(item / "__ia_thumb.jpg.part")
+    return item
+
+
+@pytest.mark.usefixtures("streams")
+def test_part_files_a_finished_torrent_skipped_are_leftovers_and_not_a_download(library: Path) -> None:
+    item = archive_like_item(library)
+    context = audit.Context(torrents=[audit.Torrent(id=1, path=item, done=True)], transmission=True)
+
+    findings = audit.audit_item(item, context).findings
+
+    assert [(finding.code, finding.severity) for finding in findings] == [("part-leftovers", "info")]
+
+
+@pytest.mark.usefixtures("streams")
+def test_the_doctor_deletes_part_files_left_by_a_removed_torrent(library: Path) -> None:
+    item = archive_like_item(library)
+
+    report = fix.repair(item, audit.Context(transmission=True))
+
+    assert sorted(file.name for file in item.iterdir()) == ["The Great Train Robbery (1903).mkv"]
+    assert report.did == ["Deleted 2 .part file(s) of parts the torrent skipped."]
+    assert report.left_alone == []
+
+
+@pytest.mark.usefixtures("streams")
+def test_an_unfinished_torrent_keeps_its_item_downloading(library: Path) -> None:
+    item = archive_like_item(library)
+    context = audit.Context(torrents=[audit.Torrent(id=1, path=item, done=False)], transmission=True)
+
+    report = fix.repair(item, context)
+
+    assert (item / "film_meta.xml.part").exists()
+    assert report.left_alone == ["It is still downloading or no longer there."]
+
+
+@pytest.mark.usefixtures("streams")
+def test_part_files_with_no_complete_video_are_a_partial_download(library: Path) -> None:
+    item = library / "Movies" / "Metropolis (1927)"
+    touch(item / "Metropolis (1927).mkv.part")
+
+    findings = audit.audit_item(item, audit.Context(transmission=True)).findings
+
+    assert [(finding.code, finding.severity) for finding in findings] == [("incomplete", "review")]
+
+
+def test_only_a_context_read_from_transmission_lets_leftovers_go(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unreachable() -> list[audit.Torrent]:
+        raise OSError("connection refused")
+
+    monkeypatch.setattr(audit, "fetch_jellyfin", list)
+    monkeypatch.setattr(audit, "fetch_torrents", list)
+    assert audit.load_context().transmission
+    monkeypatch.setattr(audit, "fetch_torrents", unreachable)
+    assert not audit.load_context().transmission
+
+
 def test_finished_torrents_of_the_item_are_removed_and_their_data_kept(
     library: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

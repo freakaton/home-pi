@@ -133,6 +133,7 @@ class JellyfinEntry:
 @dataclass
 class Context:
     torrents: list[Torrent] = field(default_factory=list)
+    transmission: bool = False
     jellyfin: list[JellyfinEntry] | None = None
     notes: list[str] = field(default_factory=list)
 
@@ -149,6 +150,10 @@ class Item:
 
 def is_junk(path: Path) -> bool:
     return path.name.startswith("._") or path.name in JUNK_NAMES or ".smbdelete" in path.name
+
+
+def is_stub(path: Path) -> bool:
+    return path.suffix == ".part"
 
 
 def is_hidden(path: Path) -> bool:
@@ -299,6 +304,14 @@ def sidecar_findings(files: list[Path]) -> list[Finding]:
     return findings
 
 
+def stub_findings(files: list[Path]) -> list[Finding]:
+    stubs = [file for file in files if is_stub(file)]
+    if not stubs:
+        return []
+    detail = f"{len(stubs)} .part file(s) the finished torrent skipped"
+    return [Finding("part-leftovers", "info", detail, str(stubs[0]))]
+
+
 def junk_findings(files: list[Path]) -> list[Finding]:
     junk = [file for file in files if is_junk(file)]
     if not junk:
@@ -403,6 +416,19 @@ def partial_download(torrent: str) -> Finding:
     return Finding("incomplete", "review", "partial download that no torrent owns any more")
 
 
+def download_state(path: Path, files: list[Path], context: Context) -> Finding | None:
+    owners = torrents_of(path, context.torrents)
+    if any(not torrent.done for torrent in owners):
+        return partial_download(torrent_label(path, owners))
+    if not any(is_stub(file) for file in files):
+        return None
+    if not context.transmission:
+        return partial_download(torrent_label(path, owners))
+    if not any(is_video(file) and not is_junk(file) for file in files):
+        return Finding("incomplete", "review", "partial download that no torrent is finishing")
+    return None
+
+
 def audit_item(path: Path, context: Context) -> Item:
     kind = "show" if path.is_relative_to(SHOWS) else "movie"
     item = Item(path=str(path), kind=kind, torrent=torrent_label(path, context.torrents))
@@ -410,12 +436,13 @@ def audit_item(path: Path, context: Context) -> Item:
         item.findings = [Finding("missing", "review", "no such path in the library")]
         return item
     files = item_files(path)
-    if any(file.suffix == ".part" for file in files):
-        item.findings = [partial_download(item.torrent)]
+    unfinished = download_state(path, files, context)
+    if unfinished is not None:
+        item.findings = [unfinished]
         return item
     videos = [file for file in files if is_video(file) and not is_junk(file)]
     item.videos = len(videos)
-    findings = structure_findings(files) + sidecar_findings(files) + junk_findings(files)
+    findings = structure_findings(files) + sidecar_findings(files) + junk_findings(files) + stub_findings(files)
     has_sidecars = any(finding.code.startswith("sidecar") for finding in findings)
     with ThreadPoolExecutor(max_workers=4) as pool:
         for video, streams in zip(videos, pool.map(probe, videos), strict=True):
@@ -503,6 +530,7 @@ def load_context() -> Context:
     context = Context()
     try:
         context.torrents = fetch_torrents()
+        context.transmission = True
     except (OSError, RuntimeError, KeyError) as error:
         context.notes.append(f"transmission unavailable ({error}) — seeding status unknown")
     try:
