@@ -22,7 +22,7 @@ exit 0
 """
 FAKE_DF = """#!/bin/sh
 echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
-echo "/dev/disk1 999999999 1 999999998 1% /"
+echo "/dev/disk1 999999999 1 ${FAKE_FREE_KB:-999999998} 1% /"
 """
 FIRST_RUN = [
     "",  # library: the home-pi folder
@@ -61,6 +61,7 @@ def run_setup(home_pi: Path, answers: list[str], **env: str) -> subprocess.Compl
         "PATH": f"{home_pi.parent / 'bin'}:{os.environ['PATH']}",
         "FAKE_CALLS": str(home_pi.parent / "docker-calls"),
         "FAKE_DOCKER_INFO_ERROR": "",
+        "FAKE_FREE_KB": "999999998",
         **env,
     }
     if "SUDO_USER" not in env:
@@ -217,3 +218,19 @@ def test_running_it_with_sudo_stops_before_making_anything(home_pi: Path) -> Non
     assert "without sudo" in done.stdout
     assert not (home_pi / "data").exists()
     assert not (home_pi / ".env").exists()
+
+
+def test_agreeing_to_a_nearly_full_drive_keeps_the_chosen_folder(home_pi: Path) -> None:
+    done = run_setup(home_pi, [FIRST_RUN[0], "y", *FIRST_RUN[1:]], FAKE_FREE_KB=str(5 * 1024 * 1024))
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Only 5 GB is free there" in done.stdout
+    assert env_lines(home_pi)["MEDIA_ROOT"] == "./media"
+
+
+def test_a_relative_library_folder_is_saved_as_a_path_compose_mounts(home_pi: Path) -> None:
+    done = run_setup(home_pi, ["films", *FIRST_RUN[1:]])
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert env_lines(home_pi)["MEDIA_ROOT"] == "./films"
+    assert (home_pi / "films/Movies").is_dir()

@@ -280,11 +280,13 @@ absolute_path() {
 	echo "${path}"
 }
 
-expand_home() {
+# Compose reads a bare relative path such as "films" as a named volume, so it gets a "./".
+library_path() {
 	case "$1" in
 	\~) echo "${HOME}" ;;
 	\~/*) echo "${HOME}/${1#\~/}" ;;
-	*) echo "$1" ;;
+	/* | ./* | ../*) echo "$1" ;;
+	*) echo "./$1" ;;
 	esac
 }
 
@@ -470,7 +472,7 @@ library_is_usable() {
 }
 
 ask_library() {
-	local mount free drives
+	local mount free drives choice
 	local -a paths=("./media")
 	free="$(free_gb "${HOME_PI_DIR}")"
 	drives="$(list_drives)"
@@ -488,9 +490,9 @@ ask_library() {
 		if [[ "${REPLY}" =~ ^[1-9][0-9]*$ ]] && ((REPLY <= ${#paths[@]})); then
 			REPLY="${paths[REPLY - 1]}"
 		fi
-		REPLY="$(expand_home "${REPLY}")"
-		if library_is_usable "${REPLY}"; then
-			MEDIA_ROOT="${REPLY}"
+		choice="$(library_path "${REPLY}")"
+		if library_is_usable "${choice}"; then
+			MEDIA_ROOT="${choice}"
 			return
 		fi
 	done
