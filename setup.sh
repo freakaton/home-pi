@@ -466,13 +466,14 @@ library_is_usable() {
 		return 1
 	fi
 	free="$(free_gb "${path}")"
-	if ((free < LOW_SPACE_GB)); then
-		ask_yes_no "Only ${free} GB is free there, and a film takes 2–20 GB. Use it anyway?" n
+	if ((free < LOW_SPACE_GB)) && ! ask_yes_no "Only ${free} GB is free there, and a film takes 2–20 GB. Use it anyway?" n; then
+		say "Then type a folder on a drive with more space, or the same folder again and answer y."
+		return 1
 	fi
 }
 
 ask_library() {
-	local mount free drives choice
+	local mount free drives choice suggested="${MEDIA_ROOT}"
 	local -a paths=("./media")
 	free="$(free_gb "${HOME_PI_DIR}")"
 	drives="$(list_drives)"
@@ -486,7 +487,7 @@ ask_library() {
 		fi
 	done <<<"${drives}"
 	while true; do
-		ask "Type a number or a folder" "${MEDIA_ROOT}"
+		ask "Type a number or a folder" "${suggested}"
 		if [[ "${REPLY}" =~ ^[1-9][0-9]*$ ]] && ((REPLY <= ${#paths[@]})); then
 			REPLY="${paths[REPLY - 1]}"
 		fi
@@ -495,6 +496,7 @@ ask_library() {
 			MEDIA_ROOT="${choice}"
 			return
 		fi
+		suggested="${choice}"
 	done
 }
 

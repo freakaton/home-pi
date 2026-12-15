@@ -234,3 +234,14 @@ def test_a_relative_library_folder_is_saved_as_a_path_compose_mounts(home_pi: Pa
     assert done.returncode == 0, done.stdout + done.stderr
     assert env_lines(home_pi)["MEDIA_ROOT"] == "./films"
     assert (home_pi / "films/Movies").is_dir()
+
+
+def test_refusing_a_nearly_full_drive_offers_that_folder_again(home_pi: Path) -> None:
+    films = str(home_pi.parent / "films")
+    answers = [films, "", "", "y", *FIRST_RUN[1:]]
+
+    done = run_setup(home_pi, answers, FAKE_FREE_KB=str(5 * 1024 * 1024))
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert f"Type a number or a folder [{films}]" in done.stdout
+    assert env_lines(home_pi)["MEDIA_ROOT"] == films
