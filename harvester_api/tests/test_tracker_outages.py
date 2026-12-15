@@ -27,14 +27,17 @@ def blocked(indexer_id: int, minutes: float) -> IndexerStatus:
 
 
 class FakeProwlarr:
-    def __init__(self, statuses: list[IndexerStatus], *, broken: bool = False) -> None:
+    def __init__(
+        self, statuses: list[IndexerStatus], *, broken: bool = False, indexers: list[Indexer] = INDEXERS
+    ) -> None:
         self.statuses = statuses
         self.broken = broken
+        self.indexers = indexers
 
     async def list_indexers(self) -> list[Indexer]:
         if self.broken:
             raise httpx.ConnectError("prowlarr is down")
-        return INDEXERS
+        return self.indexers
 
     async def list_indexer_statuses(self) -> list[IndexerStatus]:
         return self.statuses
@@ -131,3 +134,13 @@ def test_notice_says_so_when_prowlarr_does_not_answer(client: TestClient) -> Non
     use_prowlarr(client, FakeProwlarr([], broken=True))
     html = client.get("/media/trackers").text
     assert "search is down" in html
+
+
+@pytest.mark.usefixtures("with_prowlarr")
+@pytest.mark.parametrize("indexers", [[], [CHARLIE]])
+def test_notice_sends_the_user_to_prowlarr_when_no_indexer_is_on(client: TestClient, indexers: list[Indexer]) -> None:
+    use_prowlarr(client, FakeProwlarr([], indexers=indexers))
+    html = client.get("/media/trackers").text
+    assert "Prowlarr has no indexers switched on" in html
+    assert 'href="/prowlarr/"' in html
+    assert "<details" not in html

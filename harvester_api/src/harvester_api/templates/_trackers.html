@@ -16,7 +16,11 @@
 <div class="trackers" role="status">
   <p>{{ t("search.prowlarr_down") }}</p>
 </div>
-{%- elif trackers -%}
+{%- elif not trackers -%}
+<div class="trackers" role="status">
+  <p>{{ t("search.no_indexers") }} <a href="/prowlarr/" target="_blank" rel="noopener">{{ t("search.add_indexer") }} &#8599;</a></p>
+</div>
+{%- else -%}
 {%- set down = trackers | selectattr("outage") | list -%}
 {%- if down -%}
 <div class="trackers" role="status">
