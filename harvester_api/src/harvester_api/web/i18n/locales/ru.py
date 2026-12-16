@@ -44,8 +44,6 @@ STRINGS: dict[str, str] = {
     "tool.media.desc": "поиск и загрузка торрентов",
     "tool.health.name": "Доктор библиотеки",
     "tool.health.desc": "что не так с фильмами и сериалами и что с этим сделано",
-    "tool.system.name": "Система",
-    "tool.system.desc": "какие части home-pi работают и что делать, если какая-то нет",
     "tool.transmission.name": "Transmission",
     "tool.transmission.desc": "что качается прямо сейчас",
     "tool.jellyfin.name": "Jellyfin",

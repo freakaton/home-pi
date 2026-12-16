@@ -9,11 +9,12 @@ downloads a short stand-in for it and takes these screenshots on the way.
 
 ## The home page
 
-![The home page, with tiles for search, the Library Doctor, System, Transmission and Jellyfin](images/home.png)
+![The home page, with tiles for search, the Library Doctor, Transmission and Jellyfin](images/home.png)
 
 Each tile opens one part of home-pi: **Media Harvester** to search and download, **Library Doctor**
-to see what was checked and fixed, **System** to see whether every part of home-pi is running,
-**Transmission** for what's downloading right now, and **Jellyfin** to watch.
+to see what was checked and fixed, **Transmission** for what's downloading right now, and
+**Jellyfin** to watch. The **System** link under the tiles shows whether every part of home-pi is
+running.
 
 ## Add an indexer first
 
@@ -72,8 +73,8 @@ address `setup.sh` printed, followed by `/jellyfin`, and the same account.
 
 ## When something doesn't work
 
-If search finds nothing, a download never starts or Jellyfin won't open, open the **System** tile
-or `/system`. It lists every part of home-pi and whether it answers right now, and checks again
+If search finds nothing, a download never starts or Jellyfin won't open, open the **System** link
+under the tiles on the home page, or `/system`. It lists every part of home-pi and whether it answers right now, and checks again
 every few seconds.
 
 ![The System page with every service running](images/system.png)
