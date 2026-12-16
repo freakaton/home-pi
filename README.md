@@ -13,6 +13,8 @@ Only download content you have the right to.
 **Docs: [freakaton.github.io/home-pi](https://freakaton.github.io/home-pi/)**: which computer to use,
 how to install it, ports and watching away from home.
 
+![Search results in home-pi: three releases of Night of the Living Dead with size, seeders and quality](docs/images/search.png)
+
 > [!WARNING]
 > There is no login. home-pi is built for a home network you trust: anyone who can open the page
 > can search, start downloads and reach the Transmission and Prowlarr pages. Don't forward

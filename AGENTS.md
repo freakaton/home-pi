@@ -14,6 +14,10 @@
 - `setup.sh`: the terminal wizard that writes `.env` and starts the stack. It must run on bash 3.2
   (macOS); `harvester_api/tests/test_setup_script.py` drives it with a fake `docker`.
 - `docs/plugins.md`: how to add routes and dashboard tiles with `create_app(plugins=[...])`.
+- `e2e/`: the end-to-end test. It copies the checkout to a temporary folder, runs `setup.sh` there
+  with the compose file `e2e/docker-compose.e2e.yml` added (a made-up indexer with one public-domain
+  film, web-seeded so it downloads with no peers), then drives search → grab → Jellyfin in Playwright
+  and writes the docs screenshots to `docs/images/`.
 - `scripts/`: the Transmission download hook and the media-doctor worker, its watch loop and queue.
 - `docs/`, `zensical.toml`: the docs site, built with Zensical and published to GitHub Pages on every
   push to `main`. Pages are written for people who have never used a terminal. Preview with
@@ -21,8 +25,8 @@
 
 ## Checks
 
-CI runs them as stages: linters → pyright → tests → coverage (100%), summed up by the
-`CI passed` check. `main` requires every stage and `CI passed`. The linters run
+CI runs them as stages: linters → pyright → tests → coverage (100%), with the end-to-end test beside
+them, all summed up by the `CI passed` check. `main` requires every stage and `CI passed`. The linters run
 through pre-commit over the whole repo: ruff, shellcheck, yamllint, actionlint and file
 hygiene. Before opening a PR, from the repo root:
 
@@ -34,6 +38,14 @@ uv run coverage run -m pytest && uv run coverage report
 
 `docker compose config -q` and `uv run --group docs zensical build --strict` must pass (CI runs both with
 the linters), and `docker compose build` must succeed.
+
+When a change touches setup, search, grabbing or a page in the screenshots, run the end-to-end test and
+commit the screenshots it rewrites. It needs Docker, port 8080 free and no home-pi containers running:
+
+```shell
+uv run playwright install chromium   # once
+uv run pytest e2e
+```
 
 ## Conventions
 

@@ -1,0 +1,71 @@
+# Finding and watching a film
+
+Once `./setup.sh` says *All set*, open the address it printed on any phone, laptop or TV on your home
+network. This page walks through one film, from the search to the sofa.
+
+The pictures on this page come from home-pi's own tests: every change to home-pi installs it from
+scratch, searches for the public-domain film *Night of the Living Dead* (1968) and downloads it, and
+takes these screenshots on the way. So they always show the current version.
+
+## The home page
+
+![The home page, with tiles for search, the Library Doctor, Transmission and Jellyfin](images/home.png)
+
+Each tile opens one part of home-pi: **Media Harvester** to search and download, **Library Doctor**
+to see what was checked and fixed, **Transmission** for what's downloading right now, and
+**Jellyfin** to watch.
+
+## Add an indexer first
+
+An indexer is a site home-pi searches for releases. home-pi doesn't come with any, so search has
+nowhere to look until you add one. Open `/prowlarr/` (the search page links to it too), choose
+**Add Indexer**, pick one you have access to and save. Once it's added, Prowlarr lists it on its
+start page:
+
+![Prowlarr's indexer list with one indexer added](images/prowlarr-indexers.png)
+
+Add as many as you like: home-pi searches all of them at once.
+
+## Search and pick a release
+
+Type a title, choose **Movie** or **TV** and press **Search**. Results arrive as each indexer
+answers, so a slow one doesn't hold up the rest.
+
+![Search results for Night of the Living Dead, with size, seeders and quality for each release](images/search.png)
+
+Each row is one release: its size, how many seeders (**S**) and leechers (**L**) it has, and tags
+for its resolution, audio and subtitles. Sort them with the buttons above the list:
+
+- **Faster**: most seeders first, so the download finishes soonest.
+- **Optimal**: a balance of seeders and size. A good default.
+- **Higher quality**: the biggest, highest-resolution releases first.
+
+Releases with fewer than two seeders always sink to the bottom: they may never finish.
+
+## Grab it
+
+Press **Grab** on the release you want. home-pi hands it to Transmission and says where it goes:
+films to `Movies`, series to `TV_Shows`, depending on the Movie / TV choice you searched with.
+
+![The release marked as sent to the Movies folder](images/grabbed.png)
+
+## Checked and tidied
+
+When the download finishes, home-pi tells Jellyfin to look for it, and the media doctor checks it.
+On its own the doctor makes the simple fixes, such as which audio track plays first; with AI it also
+handles subtitles, names and the rest. The **Library Doctor** page shows what it found and what it
+did.
+
+![The Library Doctor page after the download was checked](images/library-health.png)
+
+See [The media doctor](media-doctor.md) for what it fixes on its own and what it can do with AI.
+
+## Watch it
+
+A minute or two later the film is in Jellyfin, with its poster and description. Open the
+**Jellyfin** tile or `/jellyfin/` and sign in with the name and password you gave `./setup.sh`.
+
+![Jellyfin's home screen with the film in the Movies library](images/jellyfin.jpg)
+
+On a TV or phone, the Jellyfin app or Infuse works the same way: add a Jellyfin server with the
+address `setup.sh` printed, followed by `/jellyfin`, and the same account.
