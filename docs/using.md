@@ -3,9 +3,9 @@
 Once `./setup.sh` says *All set*, open the address it printed on any phone, laptop or TV on your home
 network. This page walks through one film, from the search to the sofa.
 
-The pictures on this page come from home-pi's own tests: every change to home-pi installs it from
-scratch, searches for the public-domain film *Night of the Living Dead* (1968) and downloads it, and
-takes these screenshots on the way. So they always show the current version.
+The pictures on this page come from home-pi's own test, which installs home-pi from scratch on every
+change, searches a made-up indexer for the public-domain film *Night of the Living Dead* (1968),
+downloads a short stand-in for it and takes these screenshots on the way.
 
 ## The home page
 
@@ -38,7 +38,7 @@ for its resolution, audio and subtitles. Sort them with the buttons above the li
 
 - **Faster**: most seeders first, so the download finishes soonest.
 - **Optimal**: a balance of seeders and size. A good default.
-- **Higher quality**: the biggest, highest-resolution releases first.
+- **Higher quality**: the biggest releases first, which are usually the highest resolution.
 
 Releases with fewer than two seeders always sink to the bottom: they may never finish.
 

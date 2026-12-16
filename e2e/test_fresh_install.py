@@ -1,3 +1,4 @@
+import re
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -6,11 +7,18 @@ from typing import Any
 import httpx
 from conftest import REPO, Stack
 from playwright.sync_api import Page, expect
+from pydantic import BaseModel, Field
 
 IMAGES = REPO / "docs" / "images"
 FILM = "Night of the Living Dead"
 INDEXER = "Demo Indexer"
 SESSION_HEADER = "X-Transmission-Session-Id"
+
+
+class Torrent(BaseModel):
+    name: str
+    percent_done: float = Field(alias="percentDone")
+    download_dir: str = Field(alias="downloadDir")
 
 
 def wait_until[T](check: Callable[[], T | None], what: str, seconds: float = 300) -> T:
@@ -46,14 +54,13 @@ def add_demo_indexer(stack: Stack) -> None:
         prowlarr.post("/indexer", json=indexer).raise_for_status()
 
 
-def downloaded_torrents(stack: Stack) -> list[dict[str, Any]]:
+def downloaded_torrents(stack: Stack) -> list[Torrent]:
     url = f"{stack.base_url}/transmission/rpc"
     body = {"method": "torrent-get", "arguments": {"fields": ["name", "percentDone", "downloadDir"]}}
     session = httpx.post(url, json=body).headers.get(SESSION_HEADER, "")
-    torrents: list[dict[str, Any]] = (
-        httpx.post(url, json=body, headers={SESSION_HEADER: session}).raise_for_status().json()["arguments"]["torrents"]
-    )
-    return [torrent for torrent in torrents if torrent["percentDone"] == 1]
+    response = httpx.post(url, json=body, headers={SESSION_HEADER: session}).raise_for_status()
+    torrents = [Torrent.model_validate(row) for row in response.json()["arguments"]["torrents"]]
+    return [torrent for torrent in torrents if torrent.percent_done == 1]
 
 
 def jellyfin_movies(stack: Stack) -> list[str]:
@@ -80,7 +87,7 @@ def search_and_grab(page: Page) -> None:
 
 def doctor_is_done(page: Page) -> bool:
     page.goto("/library/health")
-    return page.get_by_text("In the works").count() == 0
+    return page.get_by_text("In the works").count() == 0 and page.get_by_text(FILM).count() > 0
 
 
 def sign_in_to_jellyfin(page: Page, stack: Stack) -> None:
@@ -93,7 +100,9 @@ def sign_in_to_jellyfin(page: Page, stack: Stack) -> None:
     page.get_by_role("button", name="Sign In").click()
     page.wait_for_url("**/home**")
     expect(page.get_by_text(FILM).first).to_be_visible(timeout=60_000)
-    page.wait_for_load_state("networkidle")
+    poster = page.locator(".card", has_text=FILM).locator(".cardImageContainer").first
+    expect(poster).to_have_css("background-image", re.compile(r"^url\("))
+    page.wait_for_timeout(1000)
 
 
 def test_a_fresh_install_finds_downloads_and_shows_a_film(page: Page, stack: Stack) -> None:
@@ -108,12 +117,11 @@ def test_a_fresh_install_finds_downloads_and_shows_a_film(page: Page, stack: Sta
     search_and_grab(page)
 
     done = wait_until(lambda: downloaded_torrents(stack), "Transmission to finish the download")
-    assert [torrent["downloadDir"] for torrent in done] == ["/media/Movies"]
+    assert [torrent.download_dir for torrent in done] == ["/media/Movies"]
     titles = wait_until(lambda: jellyfin_movies(stack), "Jellyfin to list the film")
     assert any(FILM in title for title in titles), titles
 
     wait_until(lambda: doctor_is_done(page), "the media doctor to check the download")
-    expect(page.get_by_text(FILM).first).to_be_visible()
     shoot(page, "library-health.png")
 
     sign_in_to_jellyfin(page, stack)

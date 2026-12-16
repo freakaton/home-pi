@@ -15,7 +15,7 @@
   (macOS); `harvester_api/tests/test_setup_script.py` drives it with a fake `docker`.
 - `docs/plugins.md`: how to add routes and dashboard tiles with `create_app(plugins=[...])`.
 - `e2e/`: the end-to-end test. It copies the checkout to a temporary folder, runs `setup.sh` there
-  with the compose file `e2e/docker-compose.e2e.yml` added (a made-up indexer with one public-domain
+  with the compose file `e2e/docker-compose.yml` added (a made-up indexer with one public-domain
   film, web-seeded so it downloads with no peers), then drives search → grab → Jellyfin in Playwright
   and writes the docs screenshots to `docs/images/`.
 - `scripts/`: the Transmission download hook and the media-doctor worker, its watch loop and queue.

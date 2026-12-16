@@ -5,13 +5,17 @@ from email.utils import formatdate
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, urlparse
+from typing import ClassVar
+from urllib.parse import parse_qs, unquote, urlparse
 from xml.sax.saxutils import escape, quoteattr
 
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "http://demo-indexer:8000")
 PORT = int(os.environ.get("PORT", "8000"))
-CLIP = Path(__file__).with_name("clip.mkv")
-FILE_NAME = "Night of the Living Dead (1968).mkv"
+HERE = Path(__file__).parent
+FOLDER = "Night of the Living Dead (1968)"
+# The poster, backdrop and clip are all made from the film's public-domain title card on Wikimedia Commons,
+# so Jellyfin shows them instead of artwork it would fetch from the internet.
+FILES = {f"{FOLDER}.mkv": HERE / "clip.mkv", "poster.jpg": HERE / "poster.jpg", "backdrop.jpg": HERE / "backdrop.jpg"}
 PIECE_LENGTH = 16384
 Bencodable = int | str | bytes | list["Bencodable"] | dict[str, "Bencodable"]
 
@@ -58,15 +62,16 @@ def bencode(value: Bencodable) -> bytes:
     return b"d" + b"".join(bencode(key) + bencode(value[key]) for key in sorted(value)) + b"e"
 
 
-def make_torrent(clip: bytes) -> bytes:
-    pieces = b"".join(hashlib.sha1(clip[i : i + PIECE_LENGTH]).digest() for i in range(0, len(clip), PIECE_LENGTH))  # noqa: S324 - BitTorrent v1 pieces are SHA-1
+def make_torrent(files: dict[str, bytes]) -> bytes:
+    data = b"".join(files.values())
+    pieces = b"".join(hashlib.sha1(data[i : i + PIECE_LENGTH]).digest() for i in range(0, len(data), PIECE_LENGTH))  # noqa: S324 - BitTorrent v1 pieces are SHA-1
     info: dict[str, Bencodable] = {
-        "length": len(clip),
-        "name": FILE_NAME,
+        "files": [{"length": len(body), "path": [name]} for name, body in files.items()],
+        "name": FOLDER,
         "piece length": PIECE_LENGTH,
         "pieces": pieces,
     }
-    return bencode({"info": info, "url-list": [f"{PUBLIC_URL}/files/{quote(FILE_NAME)}"]})
+    return bencode({"info": info, "url-list": [f"{PUBLIC_URL}/files/"]})
 
 
 def matches(release: Release, query: str) -> bool:
@@ -104,8 +109,9 @@ def feed(query: str) -> str:
 
 
 class Handler(BaseHTTPRequestHandler):
-    clip = CLIP.read_bytes()
-    torrent = make_torrent(clip)
+    contents: ClassVar = {name: path.read_bytes() for name, path in FILES.items()}
+    files: ClassVar = {f"/files/{FOLDER}/{name}": body for name, body in contents.items()}
+    torrent = make_torrent(contents)
 
     def do_GET(self) -> None:
         url = urlparse(self.path)
@@ -116,8 +122,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(feed(params.get("q", [""])[0]).encode(), "application/rss+xml")
         elif url.path == "/torrent":
             self._send(self.torrent, "application/x-bittorrent")
-        elif url.path == f"/files/{quote(FILE_NAME)}":
-            self._send_file()
+        elif unquote(url.path) in self.files:
+            self._send_file(self.files[unquote(url.path)])
         else:
             self.send_error(HTTPStatus.NOT_FOUND)
 
@@ -128,18 +134,18 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _send_file(self) -> None:
+    def _send_file(self, data: bytes) -> None:
         ranges = self.headers.get("Range", "")
         if not ranges.startswith("bytes="):
-            self._send(self.clip, "video/x-matroska")
+            self._send(data, "application/octet-stream")
             return
         start, _, end = ranges.removeprefix("bytes=").partition("-")
         first = int(start)
-        last = int(end) if end else len(self.clip) - 1
-        body = self.clip[first : last + 1]
+        last = min(int(end), len(data) - 1) if end else len(data) - 1
+        body = data[first : last + 1]
         self.send_response(HTTPStatus.PARTIAL_CONTENT)
-        self.send_header("Content-Type", "video/x-matroska")
-        self.send_header("Content-Range", f"bytes {first}-{last}/{len(self.clip)}")
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Range", f"bytes {first}-{last}/{len(data)}")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

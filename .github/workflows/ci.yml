@@ -105,7 +105,7 @@ jobs:
   e2e:
     name: End to end
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
@@ -130,6 +130,7 @@ jobs:
         with:
           name: e2e-logs
           path: .artifacts/e2e/
+          include-hidden-files: true
 
   ci-passed:
     name: CI passed

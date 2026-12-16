@@ -1,5 +1,6 @@
 import os
 import select
+import signal
 import subprocess
 import time
 from dataclasses import dataclass
@@ -42,39 +43,48 @@ class SetupError(RuntimeError):
     pass
 
 
-def run_setup(home_pi: Path, answers: Answers, env: dict[str, str]) -> str:
-    process = subprocess.Popen(  # noqa: S603 - runs our own setup script
-        ["bash", str(home_pi / "setup.sh")],  # noqa: S607 - bash from PATH, as a user would run it
-        cwd=home_pi,
-        env=env,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-    )
+def _stop(process: subprocess.Popen[bytes]) -> None:
+    os.killpg(process.pid, signal.SIGKILL)
+
+
+def _converse(process: subprocess.Popen[bytes], answers: Answers) -> str:
     assert process.stdin
     assert process.stdout
     transcript = ""
     deadline = time.monotonic() + SETUP_TIMEOUT_SECONDS
     while True:
         if time.monotonic() > deadline:
-            process.kill()
+            _stop(process)
             raise SetupError(f"setup.sh took too long:\n{transcript}")
         if not select.select([process.stdout], [], [], 1)[0]:
             continue
         chunk = os.read(process.stdout.fileno(), 4096).decode(errors="replace")
         if not chunk:
-            break
+            return transcript
         transcript += chunk
         prompt = transcript.rsplit("\n", 1)[-1]
         if not prompt.endswith(": "):
             continue
         reply = answers.reply(prompt)
         if reply is None:
-            process.kill()
+            _stop(process)
             raise SetupError(f"setup.sh asked something the test doesn't know:\n{transcript}")
         process.stdin.write(f"{reply}\n".encode())
         process.stdin.flush()
         transcript += "\n"
-    if process.wait() != 0:
-        raise SetupError(f"setup.sh failed:\n{transcript}")
+
+
+def run_setup(home_pi: Path, answers: Answers, env: dict[str, str]) -> str:
+    with subprocess.Popen(  # noqa: S603 - runs our own setup script
+        ["bash", str(home_pi / "setup.sh")],  # noqa: S607 - bash from PATH, as a user would run it
+        cwd=home_pi,
+        env=env,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    ) as process:
+        transcript = _converse(process, answers)
+        if process.wait() != 0:
+            raise SetupError(f"setup.sh failed:\n{transcript}")
     return transcript

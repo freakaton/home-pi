@@ -24,7 +24,7 @@ updates:
       interval: weekly
 
   - package-ecosystem: docker-compose
-    directory: /
+    directories: ["/", "/e2e"]
     schedule:
       interval: weekly
     groups:
