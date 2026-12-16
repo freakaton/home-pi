@@ -1,0 +1,32 @@
+{%- set down = statuses | rejectattr("up") | list -%}
+<p class="system-summary{% if down %} is-bad{% endif %}" role="status">
+  {%- if down -%}
+    {{ t("system.some_down") | replace("{n}", down | length) | replace("{total}", statuses | length) }}
+  {%- else -%}
+    {{ t("system.all_up") }}
+  {%- endif -%}
+</p>
+<ul class="services">
+  {%- for status in statuses %}
+  <li class="service{% if not status.up %} is-down{% endif %}">
+    <h2>
+      <span class="dot{% if not status.up %} is-down{% endif %}"></span>
+      {{ t("system." ~ status.service ~ ".name") }}
+      <span class="state">{{ t("system.up" if status.up else "system.down") }}</span>
+    </h2>
+    <p>{{ t("system." ~ status.service ~ ".does") }}</p>
+    {%- if not status.up %}
+    <p class="impact">{{ t("system." ~ status.service ~ ".down") }}</p>
+    <code>docker compose logs {{ status.service }}</code>
+    {%- endif %}
+  </li>
+  {%- endfor %}
+</ul>
+{%- if down %}
+<section class="panel">
+  <h2>{{ t("system.fix") }}</h2>
+  <p>{{ t("system.fix.wait") }}</p>
+  <p>{{ t("system.fix.restart") }}</p>
+  <p>{{ t("system.fix.logs") }}</p>
+</section>
+{%- endif %}

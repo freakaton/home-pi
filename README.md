@@ -45,6 +45,10 @@ fixes (default audio track, extras folder, a series filed under films). With `DO
 as headless Claude Code and handles the rest. An item the doctor works on stops seeding first. See
 `docs/media-doctor.md`.
 
+`/system` shows whether each service answers, refreshed every few seconds. The app pings Prowlarr,
+FlareSolverr, Transmission and Jellyfin over the compose network and reads the heartbeat file the
+media doctor touches in the data folder, so it needs no Docker socket.
+
 ## Running it
 
 1. Install Docker: [Docker Desktop](https://docs.docker.com/desktop/) on macOS or Windows (on

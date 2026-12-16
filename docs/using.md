@@ -9,11 +9,11 @@ downloads a short stand-in for it and takes these screenshots on the way.
 
 ## The home page
 
-![The home page, with tiles for search, the Library Doctor, Transmission and Jellyfin](images/home.png)
+![The home page, with tiles for search, the Library Doctor, System, Transmission and Jellyfin](images/home.png)
 
 Each tile opens one part of home-pi: **Media Harvester** to search and download, **Library Doctor**
-to see what was checked and fixed, **Transmission** for what's downloading right now, and
-**Jellyfin** to watch.
+to see what was checked and fixed, **System** to see whether every part of home-pi is running,
+**Transmission** for what's downloading right now, and **Jellyfin** to watch.
 
 ## Add an indexer first
 
@@ -69,3 +69,19 @@ A minute or two later the film is in Jellyfin, with its poster and description. 
 
 On a TV or phone, the Jellyfin app or Infuse works the same way: add a Jellyfin server with the
 address `setup.sh` printed, followed by `/jellyfin`, and the same account.
+
+## When something doesn't work
+
+If search finds nothing, a download never starts or Jellyfin won't open, open the **System** tile
+or `/system`. It lists every part of home-pi and whether it answers right now, and checks again
+every few seconds.
+
+![The System page with every service running](images/system.png)
+
+A part that doesn't answer turns red and says what stops working without it. A part that has just
+started can take a minute or two to answer. If it stays red, run `./setup.sh` again in the home-pi
+folder and press Enter at every question: it starts whatever has stopped. If that doesn't help,
+restart the computer home-pi runs on.
+
+Under a red part is a command such as `docker compose logs prowlarr`. If you ask someone for help,
+run it in the home-pi folder and send them what it prints.

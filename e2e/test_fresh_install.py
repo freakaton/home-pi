@@ -124,5 +124,9 @@ def test_a_fresh_install_finds_downloads_and_shows_a_film(page: Page, stack: Sta
     wait_until(lambda: doctor_is_done(page), "the media doctor to check the download")
     shoot(page, "library-health.png")
 
+    page.goto("/system")
+    expect(page.get_by_text("Everything is running.")).to_be_visible(timeout=60_000)
+    shoot(page, "system.png")
+
     sign_in_to_jellyfin(page, stack)
     shoot(page, "jellyfin.jpg")

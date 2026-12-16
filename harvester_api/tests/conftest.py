@@ -11,16 +11,18 @@ from fastapi.testclient import TestClient
 
 from harvester_api import app as app_module
 from harvester_api.app import app
+from harvester_api.integrations.flaresolverr import FlareSolverrClient
 from harvester_api.integrations.jellyfin import JellyfinClient
 from harvester_api.integrations.prowlarr import ProwlarrClient
 from harvester_api.integrations.transmission import TransmissionClient
 
 Handler = Callable[[httpx.Request], httpx.Response]
-Service = Literal["prowlarr", "transmission", "jellyfin"]
+Service = Literal["prowlarr", "flaresolverr", "transmission", "jellyfin"]
 Upstream = Callable[[Service, Handler], None]
 
-CLIENTS: dict[Service, type[ProwlarrClient | TransmissionClient | JellyfinClient]] = {
+CLIENTS: dict[Service, type[ProwlarrClient | FlareSolverrClient | TransmissionClient | JellyfinClient]] = {
     "prowlarr": ProwlarrClient,
+    "flaresolverr": FlareSolverrClient,
     "transmission": TransmissionClient,
     "jellyfin": JellyfinClient,
 }

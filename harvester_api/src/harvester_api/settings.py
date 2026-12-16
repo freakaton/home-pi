@@ -17,6 +17,8 @@ class Settings(BaseSettings):
 
     prowlarr_url: str = "http://prowlarr:9696/prowlarr"
 
+    flaresolverr_url: str = "http://flaresolverr:8191"
+
     transmission_url: str = "http://transmission:9091/transmission/rpc"
 
     jellyfin_url: str = "http://jellyfin:8096/jellyfin"
