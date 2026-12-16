@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  {% include "_head.html" %}
+  <title>{{ brand }} &middot; {{ section }}</title>
+  <link rel="stylesheet" href="{{ static_url('css/system.css') }}">
+</head>
+<body>
+  <main class="shell">
+    {% include "_masthead.html" %}
+
+    <div class="page-head">
+      <h1>~ {{ t("system.heading") }} ~</h1>
+      <p class="lede">{{ t("system.lede") }}</p>
+    </div>
+
+    <div class="column system" id="system-panel">{% include "_system_panel.html" %}</div>
+
+    <div class="rainbow is-reversed" aria-hidden="true"></div>
+
+    <footer class="footer">
+      <nav>
+        <a href="/library/health">{{ t("tool.health.name") }}</a>
+        <a href="/transmission/" target="_blank" rel="noopener">Transmission &#8599;</a>
+      </nav>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const POLL_MS = 10000;
+      const panel = document.getElementById("system-panel");
+
+      setInterval(async () => {
+        try {
+          const res = await fetch("/system/panel");
+          if (res.ok) panel.innerHTML = await res.text();
+        } catch (err) {
+          /* the next poll will try again */
+        }
+      }, POLL_MS);
+    })();
+  </script>
+</body>
+</html>

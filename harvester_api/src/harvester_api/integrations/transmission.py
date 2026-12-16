@@ -26,6 +26,9 @@ class TransmissionClient:
         self._client = client
         self._session_id: str | None = None
 
+    async def ping(self) -> None:
+        await self._call(RpcRequest(method="session-get", arguments={}))
+
     async def add_torrent(self, url: str, download_dir: str) -> None:
         await self._call(RpcRequest(method="torrent-add", arguments={"filename": url, "download-dir": download_dir}))
 

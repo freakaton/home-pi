@@ -23,6 +23,10 @@ class ProwlarrClient:
     def _headers(self) -> dict[str, str]:
         return {"X-Api-Key": keys.read_key(keys.PROWLARR)}
 
+    async def ping(self) -> None:
+        resp = await self._client.get(f"{settings.prowlarr_url}/ping")
+        resp.raise_for_status()
+
     async def list_indexers(self) -> list[Indexer]:
         resp = await self._client.get(
             f"{settings.prowlarr_url}/api/v1/indexer",

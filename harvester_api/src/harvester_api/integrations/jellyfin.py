@@ -57,6 +57,10 @@ class JellyfinClient:
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f'MediaBrowser Token="{keys.read_key(keys.JELLYFIN)}"'}
 
+    async def ping(self) -> None:
+        resp = await self._client.get(f"{settings.jellyfin_url}/health")
+        resp.raise_for_status()
+
     async def refresh_library(self) -> None:
         resp = await self._client.post(
             f"{settings.jellyfin_url}/Library/Refresh",

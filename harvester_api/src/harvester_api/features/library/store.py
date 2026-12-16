@@ -126,5 +126,12 @@ def latest_audit() -> Audit | None:
     return audit.model_copy(update={"checked_at": datetime.fromisoformat(row["checked_at"])})
 
 
+def last_heartbeat() -> datetime | None:
+    try:
+        return datetime.fromtimestamp((root() / "heartbeat").stat().st_mtime, UTC)
+    except FileNotFoundError:
+        return None
+
+
 def wake_worker() -> None:
     (root() / "wake").touch()
