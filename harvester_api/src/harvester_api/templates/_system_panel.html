@@ -8,16 +8,18 @@
 </p>
 <ul class="services">
   {%- for status in statuses %}
+  {%- set service = status.service %}
+  {%- set key = "system." ~ service.slug %}
   <li class="service{% if not status.up %} is-down{% endif %}">
     <h2>
       <span class="dot{% if not status.up %} is-down{% endif %}"></span>
-      {{ t("system." ~ status.service ~ ".name") }}
+      {{ service.name or t(key ~ ".name") }}
       <span class="state">{{ t("system.up" if status.up else "system.down") }}</span>
     </h2>
-    <p>{{ t("system." ~ status.service ~ ".does") }}</p>
+    <p>{{ service.does or t(key ~ ".does") }}</p>
     {%- if not status.up %}
-    <p class="impact">{{ t("system." ~ status.service ~ ".down") }}</p>
-    <code>docker compose logs {{ status.service }}</code>
+    <p class="impact">{{ service.down or t(key ~ ".down") }}</p>
+    <code>docker compose logs {{ service.slug }}</code>
     {%- endif %}
   </li>
   {%- endfor %}

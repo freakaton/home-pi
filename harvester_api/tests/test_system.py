@@ -8,10 +8,12 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from harvester_api.app import create_app
 from harvester_api.features.library import store
 from harvester_api.features.system.service import doctor_alive
 
-from .conftest import CLIENTS, Upstream
+from . import sample_plugin
+from .conftest import CLIENTS, Handler, Upstream
 from .test_integrations import FakeTransmission
 
 NOW = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
@@ -98,3 +100,34 @@ def test_the_doctor_is_alive_while_its_heartbeat_is_fresh(age: timedelta, *, ali
 
 def test_the_home_page_links_to_the_system_page(client: TestClient) -> None:
     assert 'href="/system"' in client.get("/").text
+
+
+def stack_with_notes(*, notes_up: bool) -> Handler:
+    transmission = FakeTransmission()
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "transmission":
+            return transmission(request)
+        if request.url.host == "notes":
+            return httpx.Response(HTTPStatus.OK if notes_up else HTTPStatus.BAD_GATEWAY)
+        return healthy(request)
+
+    return handle
+
+
+@pytest.mark.parametrize("notes_up", [True, False])
+@pytest.mark.usefixtures("client")
+def test_a_plugin_service_is_checked_at_its_url(*, notes_up: bool) -> None:
+    app = create_app(plugins=[sample_plugin])
+    with TestClient(app) as dashboard:
+        app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(stack_with_notes(notes_up=notes_up)))
+        for service, client_type in CLIENTS.items():
+            setattr(app.state, service, client_type(app.state.http))
+        beat(datetime.now(UTC))
+        page = dashboard.get("/system/panel").text
+    (store.root() / "heartbeat").unlink()
+
+    assert page.count('<li class="service') == len(CLIENTS) + 2
+    assert "Keeps your notes." in page
+    assert LOGS_COMMAND.findall(page) == ([] if notes_up else ["notes"])
+    assert ("Notes do not open." in page) is not notes_up

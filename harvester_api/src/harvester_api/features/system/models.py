@@ -1,7 +1,16 @@
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Literal
 
-Service = Literal["prowlarr", "flaresolverr", "transmission", "jellyfin", "media-doctor"]
+Probe = Callable[[], Awaitable[None]]
+
+
+@dataclass(frozen=True)
+class Service:
+    slug: str
+    check: str | Probe
+    name: str | None = None
+    does: str | None = None
+    down: str | None = None
 
 
 @dataclass(frozen=True)

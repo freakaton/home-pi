@@ -1,14 +1,13 @@
 import asyncio
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 import httpx
 
 from harvester_api.features.library import store
 
-from .models import Service, ServiceStatus
+from .models import Probe, Service, ServiceStatus
 
-Probe = Callable[[], Awaitable[None]]
 PROBE_SECONDS = 5
 HEARTBEAT_STALE = timedelta(minutes=1)
 
@@ -27,7 +26,19 @@ def doctor_alive(now: datetime) -> bool:
     return beat is not None and now - beat < HEARTBEAT_STALE
 
 
-async def check_services(probes: Mapping[Service, Probe]) -> list[ServiceStatus]:
-    ups = await asyncio.gather(*(answers(probe) for probe in probes.values()))
-    statuses = [ServiceStatus(service, up) for service, up in zip(probes, ups, strict=True)]
-    return [*statuses, ServiceStatus("media-doctor", doctor_alive(datetime.now(UTC)))]
+async def doctor_heartbeat() -> None:
+    if not doctor_alive(datetime.now(UTC)):
+        raise RuntimeError("the media doctor's heartbeat is missing or stale")
+
+
+def url_probe(http: httpx.AsyncClient, url: str) -> Probe:
+    async def probe() -> None:
+        (await http.get(url)).raise_for_status()
+
+    return probe
+
+
+async def check_services(services: Sequence[Service], http: httpx.AsyncClient) -> list[ServiceStatus]:
+    probes = [url_probe(http, s.check) if isinstance(s.check, str) else s.check for s in services]
+    ups = await asyncio.gather(*(answers(probe) for probe in probes))
+    return [ServiceStatus(service, up) for service, up in zip(services, ups, strict=True)]

@@ -12,6 +12,7 @@ from .features.home.router import router as home_router
 from .features.library.router import router as library_router
 from .features.search.router import router as search_router
 from .features.setup.service import run_setup
+from .features.system.models import Service
 from .features.system.router import router as system_router
 from .integrations.flaresolverr import FlareSolverrClient
 from .integrations.jellyfin import JellyfinClient
@@ -53,6 +54,9 @@ class Plugin(Protocol):
     @property
     def tools(self) -> Sequence[Tool]: ...
 
+    @property
+    def services(self) -> Sequence[Service]: ...
+
 
 def create_app(*, plugins: Iterable[Plugin] = ()) -> FastAPI:
     app = FastAPI(title="harvester-api", lifespan=lifespan)
@@ -60,10 +64,13 @@ def create_app(*, plugins: Iterable[Plugin] = ()) -> FastAPI:
     for router in ROUTERS:
         app.include_router(router)
     tools = list(TOOLS)
+    services: list[Service] = []
     for plugin in plugins:
         app.include_router(plugin.router)
         tools.extend(plugin.tools)
+        services.extend(plugin.services)
     app.state.tools = tuple(tools)
+    app.state.services = tuple(services)
     return app
 
 

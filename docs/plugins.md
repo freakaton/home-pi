@@ -1,15 +1,26 @@
 # Dashboard plugins
 
-A plugin is a Python module with an `APIRouter` named `router` and a sequence of `Tool` entries
-named `tools`. Save this example as `notes.py` in the repository root.
+A plugin is a Python module with an `APIRouter` named `router`, a sequence of `Tool` entries
+named `tools` and a sequence of `Service` entries named `services`. Either sequence may be empty.
+Save this example as `notes.py` in the repository root.
 
 ```python
 from fastapi import APIRouter
 
+from harvester_api.features.system.models import Service
 from harvester_api.web.nav import Tool
 
 router = APIRouter()
 tools = (Tool(slug="notes", href="/notes", icon="star", name="Notes", description="Read your notes"),)
+services = (
+    Service(
+        slug="notes",
+        check="http://notes:8000/healthz",
+        name="Notes",
+        does="Keeps your notes.",
+        down="Notes do not open.",
+    ),
+)
 
 
 @router.get("/notes")
@@ -32,3 +43,12 @@ The Notes tile opens `/notes`. Calling `create_app()` keeps only the built-in ro
 Use distinct paths and slugs. Plugins appear after the built-ins in registration order.
 Choose an icon from `harvester_api/src/harvester_api/templates/_glyphs.html`. If omitted,
 the name and description use the existing `tool.<slug>.name` and `tool.<slug>.desc` translation keys.
+
+## Services on the System page
+
+Each `Service` adds a row to `/system` after the built-in ones. `slug` is the service's name in
+`docker-compose.yml`: a row that is down shows `docker compose logs <slug>`. `check` is either a URL
+the app can reach on the compose network, where any 2xx answer means running, or an async function
+that takes no arguments and raises `httpx.HTTPError`, `RuntimeError` or `TimeoutError` when the
+service is down. Each check gets 5 seconds. If `name`, `does` or `down` is omitted, the row uses the
+`system.<slug>.name`, `system.<slug>.does` and `system.<slug>.down` translation keys.
