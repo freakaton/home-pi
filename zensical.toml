@@ -13,6 +13,7 @@ nav = [
     { "Pick the hardware" = "hardware.md" },
   ] },
   { "After it runs" = [
+    { "Finding and watching a film" = "using.md" },
     { "Ports and remote access" = "network.md" },
     { "The media doctor" = "media-doctor.md" },
   ] },

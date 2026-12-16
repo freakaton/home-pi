@@ -28,6 +28,7 @@ dev = [
     "pyright>=1.1.414",
     "coverage>=7.17.3",
     "httpx2>=2.16.2",
+    "pytest-playwright>=0.10.0",
 ]
 docs = [
     "zensical>=0.1.6",
@@ -70,6 +71,11 @@ ban-relative-imports = "parents"  # allow `from .x import y`, not `from ..x impo
 ".claude/skills/*/scripts/*.py" = [
     "T201",   # print: these are command-line scripts
 ]
+"e2e/**" = [
+    "INP001", # implicit namespace package: pytest imports these as top-level modules
+    "S101",   # use of assert: pytest tests are built on assert
+    "S106",   # hardcoded password: the test install uses a made-up one
+]
 "harvester_api/tests/conftest.py" = [
     "E402",   # import not at top of file: env vars must be set before the app is imported
 ]
@@ -84,7 +90,7 @@ asyncio_mode = "auto"
 
 [tool.pyright]
 pythonVersion = "3.12"
-include = ["harvester_api", "scripts", ".claude/skills"]
+include = ["harvester_api", "scripts", ".claude/skills", "e2e"]
 exclude = ["**/.venv", "**/__pycache__"]
 typeCheckingMode = "strict"
 extraPaths = [".claude/skills/media-doctor/scripts"]
