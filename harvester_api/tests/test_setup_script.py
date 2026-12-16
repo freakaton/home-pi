@@ -6,8 +6,11 @@ from pathlib import Path
 
 import pytest
 
+from harvester_api.web.i18n import SUPPORTED_LANGS
+
 REPO = Path(__file__).resolve().parents[2]
 LANGUAGES = Path("harvester_api/src/harvester_api/domain/languages.json")
+LOCALES = Path("harvester_api/src/harvester_api/web/i18n/locales")
 BASH = shutil.which("bash") or "/bin/bash"
 TRICKY = "p@$$w\"or'd #1 \\x\\\\$HOME"
 
@@ -26,6 +29,7 @@ echo "/dev/disk1 999999999 1 ${FAKE_FREE_KB:-999999998} 1% /"
 """
 FIRST_RUN = [
     "",  # library: the home-pi folder
+    "2",  # the web page in Russian
     "Russian, English",
     "",  # subtitles follow the audio languages
     "2",  # start in the dubbed language
@@ -38,7 +42,7 @@ FIRST_RUN = [
     "",  # no advanced settings
     "",  # save and start
 ]
-RERUN = ["", "", "", "", "", "", "", "", ""]
+RERUN = ["", "", "", "", "", "", "", "", "", ""]
 
 
 @pytest.fixture
@@ -47,6 +51,7 @@ def home_pi(tmp_path: Path) -> Path:
     (root / LANGUAGES).parent.mkdir(parents=True)
     for name in ("setup.sh", ".env.example", str(LANGUAGES)):
         shutil.copy(REPO / name, root / name)
+    shutil.copytree(REPO / LOCALES, root / LOCALES, ignore=shutil.ignore_patterns("__pycache__"))
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     fakes = (
@@ -149,6 +154,10 @@ def test_every_language_the_app_knows_is_offered(home_pi: Path) -> None:
     assert table == [f"{' '.join(entry['iso639_2'])}|{entry['iso639_1']}|{entry['names']['en']}" for entry in known]
 
 
+def test_the_page_is_offered_in_every_language_the_app_has(home_pi: Path) -> None:
+    assert call(home_pi, "page_languages").split() == list(SUPPORTED_LANGS)
+
+
 def test_languages_are_read_from_names_and_any_of_their_codes(home_pi: Path) -> None:
     assert call(home_pi, 'parse_languages "Russian, ger,FRA, en ,eng" && echo "$REPLY"') == "rus,ger,fre,eng\n"
 
@@ -173,6 +182,7 @@ def test_first_run_saves_the_answers_and_starts_home_pi(home_pi: Path) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
     saved = env_lines(home_pi)
     assert saved["PUID"] == str(os.getuid())
+    assert saved["UI_LANGUAGE"] == "ru"
     assert saved["AUDIO_LANGUAGES"] == saved["SUBTITLE_LANGUAGES"] == "rus,eng"
     assert (saved["LANGUAGE_MODE"], saved["METADATA_LANGUAGE"], saved["METADATA_COUNTRY"]) == ("dub", "ru", "RU")
     assert call(home_pi, "env_get .env JELLYFIN_ADMIN_PASSWORD").removesuffix("\n") == TRICKY

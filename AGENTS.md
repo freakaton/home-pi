@@ -54,7 +54,8 @@ uv run pytest e2e
 - Pass Pydantic models or dataclasses around, not plain dicts.
 - UI strings live in `web/i18n/locales/<lang>.py`, one file per UI language, picked by `UI_LANGUAGE`;
   templates call `t("key")`, and a key missing from a locale falls back to `en.py`. A new locale is
-  a file there, an entry in `LOCALES` and in `Lang`.
+  a file there, an entry in `LOCALES`, `Lang` and `SUPPORTED_LANGS`, and its language's name in each
+  UI language in `languages.json`; `setup.sh` offers every file there.
 - Languages (codes and names) live in one file, `domain/languages.json`, read by the app and by the
   doctor's `audit.py`, in the order a picker should list them: English, Russian, then the most
   widely used. Language names in a UI language go in its `names`, not in the locale files.

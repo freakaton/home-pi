@@ -12,7 +12,8 @@ def test_both_iso_639_2_codes_name_one_language() -> None:
 
 def test_a_language_is_named_in_the_ui_language_or_else_in_english() -> None:
     german = language("ger")
-    assert (german.name("en"), german.name("de"), german.name("ru")) == ("German", "Deutsch", "German")
+    names = (german.name("en"), german.name("de"), german.name("ru"), german.name("fr"))
+    assert names == ("German", "Deutsch", "Немецкий", "German")
 
 
 def test_an_unknown_code_is_refused() -> None:

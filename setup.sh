@@ -6,6 +6,7 @@ HOME_PI_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${HOME_PI_DIR}/.env"
 EXAMPLE_FILE="${HOME_PI_DIR}/.env.example"
 LANGUAGES_JSON="${HOME_PI_DIR}/harvester_api/src/harvester_api/domain/languages.json"
+LOCALES_DIR="${HOME_PI_DIR}/harvester_api/src/harvester_api/web/i18n/locales"
 ISSUES_URL="https://github.com/freakaton/home-pi/issues"
 API_IMAGE="media-harvester-harvester-api"
 KB_PER_GB=1048576
@@ -403,6 +404,27 @@ locale_languages() {
 	fi
 }
 
+# The ISO 639-1 codes the web page can be shown in: one file each in the app's locales folder.
+page_languages() {
+	local file
+	for file in "${LOCALES_DIR}"/*.py; do
+		file="${file##*/}"
+		if [[ "${file}" != __init__.py ]]; then
+			echo "${file%.py}"
+		fi
+	done
+}
+
+locale_page_language() {
+	local locale
+	locale="$(detect_locale)"
+	if [[ -n "${locale}" ]] && page_languages | grep -qx "${locale%_*}"; then
+		echo "${locale%_*}"
+	else
+		env_get "${EXAMPLE_FILE}" UI_LANGUAGE
+	fi
+}
+
 locale_metadata() {
 	local locale found
 	locale="$(detect_locale)"
@@ -430,6 +452,7 @@ current() {
 	PGID) id -g ;;
 	TZ) detect_timezone ;;
 	HTTP_PORT) free_web_port ;;
+	UI_LANGUAGE) locale_page_language ;;
 	AUDIO_LANGUAGES | SUBTITLE_LANGUAGES) locale_languages ;;
 	METADATA_LANGUAGE | METADATA_COUNTRY) locale_metadata "${key}" ;;
 	*) env_get "${EXAMPLE_FILE}" "${key}" ;;
@@ -441,6 +464,7 @@ load_answers() {
 	PUID="$(current PUID)"
 	PGID="$(current PGID)"
 	MEDIA_ROOT="$(current MEDIA_ROOT)"
+	UI_LANGUAGE="$(current UI_LANGUAGE)"
 	AUDIO_LANGUAGES="$(current AUDIO_LANGUAGES)"
 	SUBTITLE_LANGUAGES="$(current SUBTITLE_LANGUAGES)"
 	LANGUAGE_MODE="$(current LANGUAGE_MODE)"
@@ -503,6 +527,23 @@ ask_library() {
 		fi
 		suggested="${choice}"
 	done
+}
+
+ask_page_language() {
+	local code found default=1 languages
+	local -a codes names
+	languages="$(page_languages)"
+	while IFS= read -r code; do
+		codes+=("${code}")
+		found="$(find_language "${code}")"
+		names+=("${found##*|}")
+		if [[ "${code}" == "${UI_LANGUAGE}" ]]; then
+			default="${#codes[@]}"
+		fi
+	done <<<"${languages}"
+	say ""
+	choose "Show the web page in:" "${default}" "${names[@]}"
+	UI_LANGUAGE="${codes[REPLY - 1]}"
 }
 
 ask_language_list() {
@@ -696,7 +737,7 @@ doctor_summary() {
 }
 
 confirm() {
-	local library audio subtitles metadata doctor mode="in the original language, with subtitles"
+	local library audio subtitles metadata page doctor mode="in the original language, with subtitles"
 	if [[ "${LANGUAGE_MODE}" == dub ]]; then
 		mode="in your language when there's a dub"
 	fi
@@ -704,10 +745,12 @@ confirm() {
 	audio="$(language_names "${AUDIO_LANGUAGES}")"
 	subtitles="$(language_names "${SUBTITLE_LANGUAGES}")"
 	metadata="$(find_language "${METADATA_LANGUAGE}")"
+	page="$(find_language "${UI_LANGUAGE}")"
 	doctor="$(doctor_summary)"
 	say ""
 	say "Ready to save:"
 	say "  Library:           ${library}"
+	say "  Web page in:       ${page##*|}"
 	say "  Audio:             ${audio}"
 	say "  Subtitles:         ${subtitles}"
 	say "  Films start:       ${mode}"
@@ -745,6 +788,7 @@ save_answers() {
 	save_setting DATA_ROOT "${DATA_ROOT}"
 	save_setting HTTP_PORT "${HTTP_PORT}"
 	save_setting BRAND "${BRAND}"
+	save_setting UI_LANGUAGE "${UI_LANGUAGE}"
 	save_setting AUDIO_LANGUAGES "${AUDIO_LANGUAGES}"
 	save_setting SUBTITLE_LANGUAGES "${SUBTITLE_LANGUAGES}"
 	save_setting LANGUAGE_MODE "${LANGUAGE_MODE}"
@@ -950,6 +994,7 @@ main() {
 	start_log
 	load_answers
 	ask_library
+	ask_page_language
 	ask_languages
 	ask_account
 	ask_doctor
