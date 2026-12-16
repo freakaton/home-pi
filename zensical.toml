@@ -16,6 +16,9 @@ nav = [
     { "Ports and remote access" = "network.md" },
     { "The media doctor" = "media-doctor.md" },
   ] },
+  { "For developers" = [
+    { "Dashboard plugins" = "plugins.md" },
+  ] },
 ]
 
 [project.theme]

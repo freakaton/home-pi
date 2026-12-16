@@ -13,6 +13,7 @@
   `scripts/audit.py`, its read-only checker.
 - `setup.sh`: the terminal wizard that writes `.env` and starts the stack. It must run on bash 3.2
   (macOS); `harvester_api/tests/test_setup_script.py` drives it with a fake `docker`.
+- `docs/plugins.md`: how to add routes and dashboard tiles with `create_app(plugins=[...])`.
 - `scripts/`: the Transmission download hook and the media-doctor worker, its watch loop and queue.
 - `docs/`, `zensical.toml`: the docs site, built with Zensical and published to GitHub Pages on every
   push to `main`. Pages are written for people who have never used a terminal. Preview with
