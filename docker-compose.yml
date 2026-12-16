@@ -7,7 +7,7 @@ networks:
 
 services:
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:3.1.0@sha256:2806c9b763810589c42157730d547c293639e55c7610e9f5069314854639ec48
+    image: lscr.io/linuxserver/prowlarr:3.1.0@sha256:425932f2e287921add8ce5378730de5120e4375f697006d948f1cd6abc209f67
     container_name: prowlarr
     restart: unless-stopped
     environment:
@@ -36,7 +36,7 @@ services:
       - LOG_LEVEL=${FLARESOLVERR_LOG_LEVEL:-warning}
 
   transmission:
-    image: lscr.io/linuxserver/transmission:4.1.4@sha256:3a8ecd4ebbc9ec657ccddba674a067db20eb28a25d61146698580d724599c7cb
+    image: lscr.io/linuxserver/transmission:4.1.5@sha256:2e289aa3cfd2608ddb8678175008e62872d6dae9c6ad73c98e70340a22882bbe
     container_name: transmission
     restart: unless-stopped
     environment:
@@ -54,7 +54,7 @@ services:
       - "${TRANSMISSION_PEER_PORT:-51413}:${TRANSMISSION_PEER_PORT:-51413}/udp"
 
   jellyfin:
-    image: lscr.io/linuxserver/jellyfin:version-12.4ubu2604@sha256:1c60c32d1de1529cc58ea6c7879dd47f89d0d88082b085a66214243de3150b5c
+    image: lscr.io/linuxserver/jellyfin:version-12.4ubu2604@sha256:56ebae1f05cf14eee21da9321bc7e00f68c3522ac47091adb38b6104182710b9
     container_name: jellyfin
     restart: unless-stopped
     environment:
