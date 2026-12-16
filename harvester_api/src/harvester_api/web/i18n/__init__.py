@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 from .langs import DEFAULT_LANG, SUPPORTED_LANGS, Lang
-from .locales import en
+from .locales import en, ru
 
 __all__ = [
     "DEFAULT_LANG",
@@ -11,7 +11,7 @@ __all__ = [
     "translator",
 ]
 
-LOCALES: dict[Lang, dict[str, str]] = {"en": en.STRINGS}
+LOCALES: dict[Lang, dict[str, str]] = {"en": en.STRINGS, "ru": ru.STRINGS}
 
 JS_KEYS: tuple[str, ...] = (
     "stream.streaming",
