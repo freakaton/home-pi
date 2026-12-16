@@ -12,3 +12,5 @@ data/
 .coverage
 .ruff_cache/
 tasks/
+site/
+.cache/

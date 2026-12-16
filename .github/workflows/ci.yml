@@ -35,6 +35,9 @@ jobs:
       - name: Check the compose file
         if: ${{ !cancelled() }}
         run: docker compose config -q
+      - name: Build the docs site
+        if: ${{ !cancelled() }}
+        run: uv run --frozen --only-group docs zensical build --strict
 
   pyright:
     name: Pyright

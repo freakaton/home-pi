@@ -10,6 +10,9 @@ starts at this commit.
 
 Only download content you have the right to.
 
+**Docs: [freakaton.github.io/home-pi](https://freakaton.github.io/home-pi/)**: which computer to use,
+how to install it, ports and watching away from home.
+
 > [!WARNING]
 > There is no login. home-pi is built for a home network you trust: anyone who can open the page
 > can search, start downloads and reach the Transmission and Prowlarr pages. Don't forward
@@ -38,7 +41,7 @@ Finished downloads are checked and, where safe, repaired by the library doctor i
 fixes (default audio track, extras folder, a series filed under films). With `DOCTOR_AUTH` set to
 `subscription` (a Claude plan token) or `api_key` (billed per token) it runs the `media-doctor` skill
 as headless Claude Code and handles the rest. An item the doctor works on stops seeding first. See
-`docs/media-doctor-automation.md`.
+`docs/media-doctor.md`.
 
 ## Running it
 

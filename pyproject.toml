@@ -29,6 +29,9 @@ dev = [
     "coverage>=7.17.3",
     "httpx2>=2.16.2",
 ]
+docs = [
+    "zensical>=0.1.6",
+]
 
 [tool.ruff]
 target-version = "py312"
