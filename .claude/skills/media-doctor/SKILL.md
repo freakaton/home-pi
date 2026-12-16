@@ -155,7 +155,8 @@ audit says `incomplete`: Transmission is still writing it.
 **Ask before:** deleting anything other than what a verified fix replaces; removing a torrent for
 any reason other than the one above; re-encoding video or audio. Everything else — lossless
 muxing, sync corrections, flag and tag fixes, renames and moves, restructuring a show, naming an
-item Jellyfin could not identify, extras folders, junk (`._*`, `.DS_Store`) — just do and report.
+item Jellyfin could not identify, extras folders, junk (`._*`, `.DS_Store`), the `.part` files a finished torrent skipped
+(`part-leftovers`) — just do and report.
 
 **Identity is yours to decide.** When the title is not obvious, gather the evidence (file and
 folder names, the `title` tag, runtime, audio and subtitle languages, episode count, the Jellyfin

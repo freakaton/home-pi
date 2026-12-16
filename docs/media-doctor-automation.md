@@ -100,7 +100,7 @@ listening, reading, measuring or looking up a title is left to the AI doctor.
 | `default-audio` (`LANGUAGE_MODE=dub` only) | marks the first of `AUDIO_LANGUAGES` the file has as default with `mkvpropedit` (MKV only) | the same, other containers too |
 | `extras-folder` | renames `Extra/`, `Bonus/`… to `extras` | the same |
 | `misplaced` marked `fix` | moves the series from `Movies` to `TV_Shows` when its files carry episode numbers | also names it `Show Name (Year)` and merges it into a show already there; tells a film collection from a series |
-| junk (`._*`, `.DS_Store`) | deleted while the item is fixed | the same |
+| junk (`._*`, `.DS_Store`), `part-leftovers` (`.part` files of parts a finished torrent skipped) | deleted while the item is fixed | the same |
 | `sidecar-subs`, `sidecar-audio` | needs AI | muxed in after a language, charset and sync check |
 | `untagged-audio`, `untagged-subs` | needs AI | language found by listening or reading |
 | `dvd-structure`, `bluray-structure` | needs AI | converted to one MKV; an episode disc is split in disc order and its numbering checked against Jellyfin's episode list |
@@ -119,6 +119,11 @@ listening, reading, measuring or looking up a title is left to the AI doctor.
 | release-group track names, tracks not in the order of the owner's languages | needs AI | named and reordered while the file is remuxed anyway |
 | a plausible but wrong Jellyfin match | needs AI | the audit cannot see it; checked while fixing |
 | the owner's note on the page | not offered | a correction, usually the real title |
+
+An item is `incomplete` while a torrent that owns it is still downloading, going by Transmission's
+progress on the files it wants. `.part` files alone don't make it incomplete: a finished torrent
+leaves them for files it skipped. Only when Transmission can't be read, or no complete video is
+there, do `.part` files keep the item `incomplete`.
 
 Nothing ever waits for an answer: the AI doctor decides and says how sure it is, and anything the
 owner should know is a warning on the item.

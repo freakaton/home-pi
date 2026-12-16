@@ -62,6 +62,14 @@ def remove_junk(path: Path, report: Report) -> None:
         report.did.append(f"Deleted {len(junk)} leftover macOS or Samba file(s).")
 
 
+def remove_stubs(path: Path, report: Report) -> None:
+    stubs = [file for file in audit.item_files(path) if audit.is_stub(file)]
+    for file in stubs:
+        file.unlink()
+    if stubs:
+        report.did.append(f"Deleted {len(stubs)} .part file(s) of parts the torrent skipped.")
+
+
 def default_audio_command(video: Path, streams: list[audit.Stream]) -> list[str] | None:
     audio = [stream for stream in streams if stream.kind == "audio"]
     preferred = audit.preferred_audio(audio)
@@ -155,6 +163,8 @@ def repair(path: Path, context: audit.Context) -> Report:
     step = "removing leftover files"
     try:
         remove_junk(path, report)
+        if "part-leftovers" in {finding.code for finding in item.findings}:
+            remove_stubs(path, report)
         if DEFAULT_AUDIO in fixes:
             step = "setting the default audio track"
             fix_default_audio(path, report)
