@@ -14,6 +14,9 @@
 - `setup.sh`: the terminal wizard that writes `.env` and starts the stack. It must run on bash 3.2
   (macOS); `harvester_api/tests/test_setup_script.py` drives it with a fake `docker`.
 - `scripts/`: the Transmission download hook and the media-doctor worker, its watch loop and queue.
+- `docs/`, `zensical.toml`: the docs site, built with Zensical and published to GitHub Pages on every
+  push to `main`. Pages are written for people who have never used a terminal. Preview with
+  `uv run --group docs zensical serve`.
 
 ## Checks
 
@@ -28,7 +31,8 @@ uv run pyright
 uv run coverage run -m pytest && uv run coverage report
 ```
 
-`docker compose config -q` must pass (CI checks it with the linters) and `docker compose build` must succeed.
+`docker compose config -q` and `uv run --group docs zensical build --strict` must pass (CI runs both with
+the linters), and `docker compose build` must succeed.
 
 ## Conventions
 

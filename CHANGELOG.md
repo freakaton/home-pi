@@ -7,6 +7,10 @@ Please follow [the Keep a Changelog standard](https://keepachangelog.com/en/1.0.
 
 ### Added
 
+- A docs site at <https://freakaton.github.io/home-pi/>, published from `docs/` on every push to `main`.
+  It starts with a page on picking the hardware (Raspberry Pi, used mini PC, a laptop or a NAS, which
+  drive, and keeping the computer awake) and one on ports: forwarding 51413 and reaching home-pi from
+  outside through Tailscale or a VPN. `docs/media-doctor-automation.md` is now `docs/media-doctor.md`.
 - `./setup.sh` sets home-pi up in the terminal: it checks Docker, asks where the library goes, your
   languages, a Jellyfin name and password and whether the media doctor uses AI, writes `.env`, creates
   the folders, starts the stack and prints the addresses to open. Run it again to change anything; its
