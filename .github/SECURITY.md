@@ -7,13 +7,13 @@ Please don't open a public issue for a security problem.
 Report it privately through GitHub instead: go to the repository's **Security** tab and click
 **Report a vulnerability**. Only the maintainer can see the report.
 
-Include what you found, how to reproduce it, and which version or commit you tested. You should get
-a reply within a week. Once a fix is released, the advisory is published and you are credited unless
+Include what you found, how to reproduce it, and which commit you tested. You should get
+a reply within a week. Once a fix is merged, the advisory is published and you are credited unless
 you'd rather not be.
 
 ## Supported versions
 
-Only the latest release gets security fixes.
+Only the latest `main` gets security fixes.
 
 ## What is in scope
 

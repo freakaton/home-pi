@@ -89,7 +89,7 @@ services:
 
 Then `docker compose up -d`. Leave it out if your router serves local names or blocks outbound DNS.
 
-## Contributing
+## Issues
 
-Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup,
-checks and how PRs are merged, and [SECURITY.md](.github/SECURITY.md) to report a vulnerability privately.
+Bug reports and ideas are welcome as issues. Report a vulnerability privately, as described in
+[SECURITY.md](.github/SECURITY.md).
