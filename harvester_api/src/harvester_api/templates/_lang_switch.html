@@ -1,0 +1,4 @@
+{%- set here = request.url.path ~ ("?" ~ request.url.query if request.url.query else "") -%}
+{%- for code, name in ui_languages.items() if code != lang %}
+<a href="/lang/{{ code }}?{{ {'next': here} | urlencode }}" hreflang="{{ code }}" lang="{{ code }}">{{ name }}</a>
+{%- endfor %}
