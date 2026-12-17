@@ -5,15 +5,17 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from fastapi import Request
 from fastapi.templating import Jinja2Templates
 
-from harvester_api.domain.languages import language
+from harvester_api.domain.languages import language, native_name
 from harvester_api.settings import settings
-from harvester_api.web.i18n import Lang, translator
+from harvester_api.web.i18n import SUPPORTED_LANGS, Lang, translator
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 CENT = 0.01
+LANG_COOKIE = "lang"
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
@@ -53,6 +55,7 @@ def language_names(codes: list[str], ui_language: Lang) -> str:
 
 
 templates.env.globals["static_url"] = static_url  # pyright: ignore[reportArgumentType]
+templates.env.globals["ui_languages"] = {lang: native_name(lang) for lang in SUPPORTED_LANGS}  # pyright: ignore[reportArgumentType]
 templates.env.filters["local_time"] = local_time
 templates.env.filters["short_duration"] = short_duration
 templates.env.filters["compact_number"] = compact_number
@@ -71,10 +74,19 @@ class TemplateContext:
         return {f.name: getattr(self, f.name) for f in fields(self)} | extra
 
 
-def base_context(section_key: str | None = None) -> TemplateContext:
-    t = translator(settings.ui_language)
+def request_lang(request: Request) -> Lang:
+    chosen = request.cookies.get(LANG_COOKIE)
+    for lang in SUPPORTED_LANGS:
+        if lang == chosen:
+            return lang
+    return settings.ui_language
+
+
+def base_context(request: Request, section_key: str | None = None) -> TemplateContext:
+    lang = request_lang(request)
+    t = translator(lang)
     return TemplateContext(
-        lang=settings.ui_language,
+        lang=lang,
         brand=settings.brand,
         section=t(section_key) if section_key else None,
         t=t,

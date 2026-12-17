@@ -52,7 +52,9 @@ uv run pytest e2e
 - Type-hint every function's inputs and output.
 - No docstrings, and comments only where the code would otherwise surprise a reader.
 - Pass Pydantic models or dataclasses around, not plain dicts.
-- UI strings live in `web/i18n/locales/<lang>.py`, one file per UI language, picked by `UI_LANGUAGE`;
+- UI strings live in `web/i18n/locales/<lang>.py`, one file per UI language. `UI_LANGUAGE` is the
+  default; the footer's language link stores a visitor's choice in the `lang` cookie. Routes build
+  their context with `base_context(request)`;
   templates call `t("key")`, and a key missing from a locale falls back to `en.py`. A new locale is
   a file there, an entry in `LOCALES`, `Lang` and `SUPPORTED_LANGS`, and its language's name in each
   UI language in `languages.json`; `setup.sh` offers every file there.

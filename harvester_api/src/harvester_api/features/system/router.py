@@ -33,7 +33,7 @@ Statuses = Annotated[list[ServiceStatus], Depends(service_statuses)]
 
 
 def _render(request: Request, template: str, statuses: list[ServiceStatus]) -> HTMLResponse:
-    ctx = base_context(section_key="section.system")
+    ctx = base_context(request, section_key="section.system")
     return templates.TemplateResponse(request, template, ctx.merge(statuses=statuses))
 
 

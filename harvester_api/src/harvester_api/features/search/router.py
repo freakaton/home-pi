@@ -25,7 +25,7 @@ router = APIRouter()
 
 @router.get("/media", response_class=HTMLResponse)
 def search_page(request: Request) -> HTMLResponse:
-    ctx = base_context(section_key="section.media")
+    ctx = base_context(request, section_key="section.media")
     return templates.TemplateResponse(request, "search.html", ctx.merge(js_strings=catalog_for_js(ctx.lang)))
 
 
@@ -38,7 +38,7 @@ def search_redirect(request: Request) -> RedirectResponse:
 
 @router.get("/search/results", response_class=HTMLResponse)
 def search_fragment(request: Request, q: str, media_type: MediaType) -> HTMLResponse:
-    ctx = base_context()
+    ctx = base_context(request)
     return templates.TemplateResponse(
         request,
         "_stream.html",
@@ -49,7 +49,7 @@ def search_fragment(request: Request, q: str, media_type: MediaType) -> HTMLResp
 def _render_result(request: Request, hit: SearchResult, media_type: MediaType) -> str:
     if not hit.grab_url:
         return ""
-    ctx = base_context()
+    ctx = base_context(request)
     return templates.get_template("_result.html").render(**ctx.merge(request=request, hit=hit, media_type=media_type))
 
 
@@ -65,7 +65,7 @@ async def stream(request: Request, prowlarr: deps.Prowlarr, q: str, media_type: 
 
 @router.get("/media/trackers", response_class=HTMLResponse)
 async def trackers_fragment(request: Request, prowlarr: deps.Prowlarr) -> HTMLResponse:
-    ctx = base_context()
+    ctx = base_context(request)
     try:
         trackers = await tracker_health(prowlarr)
     except httpx.HTTPError as exc:
@@ -93,7 +93,7 @@ async def grab(
         await transmission.add_torrent(grab_req.download_url, download_dir)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"transmission: {exc}") from exc
-    ctx = base_context()
+    ctx = base_context(request)
     return templates.TemplateResponse(
         request, "_grabbed.html", ctx.merge(title=grab_req.display_title, dir=download_dir)
     )

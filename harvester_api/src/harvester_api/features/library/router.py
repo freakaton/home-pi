@@ -40,7 +40,7 @@ HistoryRange = Literal["recent", "all"]
 
 
 def _health_response(request: Request, template: str, history: HistoryRange) -> HTMLResponse:
-    ctx = base_context(section_key="section.health")
+    ctx = base_context(request, section_key="section.health")
     page = ctx.merge(health=doctor.health(whole_history=history == "all"))
     return templates.TemplateResponse(request, template, page)
 
