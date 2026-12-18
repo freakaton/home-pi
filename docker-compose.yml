@@ -7,7 +7,7 @@ networks:
 
 services:
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:3.1.0@sha256:425932f2e287921add8ce5378730de5120e4375f697006d948f1cd6abc209f67
+    image: lscr.io/linuxserver/prowlarr:3.1.0@sha256:1aa1afd6c10534389d0659d61108d9a5a983dff0e7e03e39c93b53a64c2df0e0
     container_name: prowlarr
     restart: unless-stopped
     environment:
@@ -36,7 +36,7 @@ services:
       - LOG_LEVEL=${FLARESOLVERR_LOG_LEVEL:-warning}
 
   transmission:
-    image: lscr.io/linuxserver/transmission:4.1.5@sha256:2e289aa3cfd2608ddb8678175008e62872d6dae9c6ad73c98e70340a22882bbe
+    image: lscr.io/linuxserver/transmission:4.1.5@sha256:1e4550fd5a2ad828a77b80f7ebdebf1d28d1b442f6047a9dd4c307e4a3666a2a
     container_name: transmission
     restart: unless-stopped
     environment:
