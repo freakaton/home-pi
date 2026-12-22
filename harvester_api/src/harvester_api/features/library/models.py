@@ -71,6 +71,10 @@ class AuditItem(BaseModel):
         return any(finding.fixable for finding in self.findings) and not codes & UNTOUCHABLE_CODES
 
     @property
+    def takes_note(self) -> bool:
+        return not {finding.code for finding in self.findings} & UNTOUCHABLE_CODES
+
+    @property
     def needs_ai(self) -> bool:
         return self.fixable and any(finding.fixable and not finding.basic for finding in self.findings)
 
@@ -177,6 +181,7 @@ class Health(BaseModel):
     checked_at: datetime | None = None
     notes: list[str] = Field(default_factory=list)
     items: list[AuditItem] = Field(default_factory=list[AuditItem])
+    correctable: list[AuditItem] = Field(default_factory=list[AuditItem])
     clean: int = 0
     pending: list[Job] = Field(default_factory=list[Job])
     history: list[Job] = Field(default_factory=list[Job])

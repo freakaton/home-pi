@@ -32,7 +32,8 @@ def _audited_items() -> dict[str, AuditItem]:
 
 
 def enqueue(kind: JobKind, source: JobSource, path: str = "", problems: str = "", note: str = "") -> Job:
-    waiting = next((job for job in store.pending_jobs() if (job.kind, job.path) == (kind, path)), None)
+    same = (job for job in store.pending_jobs() if (job.kind, job.path) == (kind, path))
+    waiting = next((job for job in same if not note or job.note == note), None)
     if waiting:
         return waiting
     now = datetime.now(UTC)
@@ -90,6 +91,7 @@ def health(*, whole_history: bool = False) -> Health:
         checked_at=audit.checked_at if audit else None,
         notes=audit.notes if audit else [],
         items=flagged,
+        correctable=sorted((item for item in items if item.takes_note), key=lambda item: item.name.casefold()),
         clean=len(items) - len(flagged),
         pending=store.pending_jobs(),
         history=history,

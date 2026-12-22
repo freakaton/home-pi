@@ -77,6 +77,23 @@ def open_db(root: Path) -> Generator[sqlite3.Connection]:
         db.close()
 
 
+def previous_run(db: sqlite3.Connection, path: str) -> dict[str, Any] | None:
+    last = db.execute(
+        "SELECT finished_at, note, error, report, report_json FROM jobs"
+        " WHERE kind = 'fix' AND status IN ('done', 'failed') AND path = ?"
+        " ORDER BY finished_at DESC, rowid DESC LIMIT 1",
+        (path,),
+    ).fetchone()
+    if last is None:
+        return None
+    return {
+        "finished_at": last["finished_at"],
+        "note": last["note"],
+        "error": last["error"],
+        "report": json.loads(last["report_json"]) if last["report_json"] else last["report"],
+    }
+
+
 def claim(root: Path) -> None:
     with open_db(root) as db:
         job = db.execute(
@@ -85,7 +102,8 @@ def claim(root: Path) -> None:
         if job is None:
             return
         db.execute("UPDATE jobs SET status = 'running', started_at = ? WHERE id = ?", (now(), job["id"]))
-    print(json.dumps(dict(job), ensure_ascii=False))
+        previous = previous_run(db, job["path"]) if job["kind"] == "fix" else None
+    print(json.dumps({**dict(job), "previous": previous}, ensure_ascii=False))
 
 
 def library_path(structured: object) -> str:
@@ -126,6 +144,12 @@ def read_run(output: Path | None) -> Run:
 
 def finish(root: Path, job_id: str, outcome: Outcome, run: Run) -> None:
     with open_db(root) as db:
+        if run.path:
+            db.execute(
+                "UPDATE jobs SET path = ? WHERE kind = 'fix' AND status = 'queued'"
+                " AND path = (SELECT path FROM jobs WHERE id = ?)",
+                (run.path, job_id),
+            )
         db.execute(
             "UPDATE jobs SET status = ?, finished_at = ?, exit_code = ?, error = ?,"
             " report = ?, report_json = ?, model = ?, input_tokens = ?, output_tokens = ?,"

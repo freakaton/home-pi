@@ -42,9 +42,13 @@
 {% if details and details.confidence in ("medium", "low") %}<p class="doubt">{{ t("health.confidence." ~ details.confidence) | replace("{title}", details.title) }}</p>{% endif %}
 {%- endmacro %}
 
+{% macro note_box() -%}
+<textarea name="note" rows="2" maxlength="2000" required placeholder="{{ t("health.hint.placeholder") }}" aria-label="{{ t("health.hint.placeholder") }}"></textarea>
+{%- endmacro %}
+
 {% macro hint(path) -%}
 <form class="hint" data-hint="{{ path }}">
-  <input type="text" name="note" maxlength="500" autocomplete="off" placeholder="{{ t("health.hint.placeholder") }}" aria-label="{{ t("health.hint.placeholder") }}">
+  {{ note_box() }}
   <button class="btn" type="submit">{{ t("health.hint.send") }}</button>
 </form>
 {%- endmacro %}
@@ -107,6 +111,27 @@
 </section>
 {% endif %}
 
+{% if health.ai and health.correctable %}
+<section class="panel tell">
+  <h2>{{ t("health.tell") }}</h2>
+  <p class="meta">{{ t("health.tell.text") }}</p>
+  <form class="hint" data-hint>
+    <select name="path" required aria-label="{{ t("health.tell.item") }}">
+      <option value="">{{ t("health.tell.item") }}</option>
+      {% for kind, label in (("show", t("media.tv_series")), ("movie", t("media.movie"))) %}
+      <optgroup label="{{ label }}">
+        {% for item in health.correctable if item.kind == kind %}
+        <option value="{{ item.path }}">{{ item.name }}{% if item.jellyfin %} · {{ item.jellyfin }}{% endif %}</option>
+        {% endfor %}
+      </optgroup>
+      {% endfor %}
+    </select>
+    {{ note_box() }}
+    <button class="btn" type="submit">{{ t("health.hint.send") }}</button>
+  </form>
+</section>
+{% endif %}
+
 {% if health.history %}
 {% set flagged = health.items | map(attribute="path") | list %}
 <section class="panel history">
@@ -146,7 +171,7 @@
           {{ errors(job) }}
           {% if job.kind == "fix" %}
           {{ doubt(details) }}
-          {% if health.ai and details and details.confidence in ("medium", "low") and job.path not in flagged %}{{ hint(job.path) }}{% endif %}
+          {% if health.ai and job.path not in flagged and job.path not in health.busy_paths %}{{ hint(job.path) }}{% endif %}
           {{ report(job) }}
           {% endif %}
           {% if job.cost_usd is not none %}
@@ -197,9 +222,9 @@
     <li class="item is-{{ item.severity }}">
       <div class="item-head">
         <span class="item-name">{{ item.name }}</span>
-        {% if item.fixable_by(ai=health.ai) and (busy or not last) %}
+        {% if item.fixable_by(ai=health.ai) %}
         <button class="btn" type="button" data-fix="{{ item.path }}"{% if busy %} disabled{% endif %}>
-          {{ t("health.fix_pending") if busy else t("health.fix") }}
+          {{ t("health.fix_pending") if busy else t("health.fix_again") if last else t("health.fix") }}
         </button>
         {% endif %}
       </div>
@@ -232,12 +257,12 @@
         {% endif %}
         {% if health.ai and item.fixable %}
         <p class="stuck">{{ t("health.stuck") }}</p>
-        {{ hint(item.path) }}
         {% elif not health.ai and item.needs_ai %}
         <p class="stuck">{{ t("health.stuck_basic") }}</p>
         {% endif %}
       </div>
       {% endif %}
+      {% if health.ai and item.takes_note and not busy %}{{ hint(item.path) }}{% endif %}
     </li>
     {% endfor %}
   </ul>

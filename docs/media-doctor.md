@@ -9,7 +9,8 @@ in its own container, `media-doctor`, next to the rest of the stack:
    losslessly is queued on its own.
 3. **By hand** — the page lists what the last check found; "Fix this" asks the doctor to try an
    item it would not touch on its own. An item the doctor could not finish, or whose title it
-   guessed, shows its warnings and a one-line box for a correction, which goes back to it with a
+   guessed, shows its warnings. Every item has a box to say what is wrong, and a form at the top
+   takes the same for anything in the library, clean or not; what is typed goes back to it with a
    new run.
 
 A fix runs in one of two modes, picked by `DOCTOR_AUTH` in `.env`: **basic** (`off`, plain
@@ -118,7 +119,7 @@ listening, reading, measuring or looking up a title is left to the AI doctor.
 | a film that came in parts | needs AI | joined into one file |
 | release-group track names, tracks not in the order of the owner's languages | needs AI | named and reordered while the file is remuxed anyway |
 | a plausible but wrong Jellyfin match | needs AI | the audit cannot see it; checked while fixing |
-| the owner's note on the page | not offered | a correction, usually the real title |
+| the owner's note on the page | not offered | what is wrong or what to do, in the owner's words |
 
 An item is `incomplete` while a torrent that owns it is still downloading, going by Transmission's
 progress on the files it wants. `.part` files alone don't make it incomplete: a finished torrent
@@ -156,9 +157,11 @@ worker adds the torrents it removed to `torrents_dropped`. A report also says wh
 page and the "tried once" rule follow the item.
 
 The doctor never asks. The page shows a `medium` or `low` title confidence and the warnings on the
-item, with a text box. When the renamed item is clean and no longer listed, the box sits under that
-run's report in the history. What is typed there, usually the real title, is stored as the `note`
-of a new fix job and reaches the agent through the job file.
+item. The owner can say what is wrong in three places: the box on a listed item, the box under a
+run's report in the history when the item is no longer listed, and the form at the top of the page,
+which takes any item of the last check. The text is stored as the `note` of a new fix job and
+reaches the agent through the job file, together with the item's last report (`previous`), so a short
+answer to that report makes sense. A note written while the item is being fixed queues another run.
 
 When a run fails, the page shows the real error: the end of `claude`'s or `fix.py`'s stderr, or the
 error the agent reported with the command and path it came from.
