@@ -184,7 +184,13 @@
 .warnings { margin: 0; padding: 0 0 0 20px; }
 .stuck { margin: 0; font-size: 16px; color: var(--ink-soft); }
 .hint { display: flex; flex-wrap: wrap; gap: 8px; }
-.hint input { flex: 1 1 260px; min-width: 0; }
+.item > .hint { margin-top: 12px; }
+.hint select,
+.hint textarea {
+  flex: 1 1 100%;
+  min-width: 0; max-width: 100%;
+}
+.hint textarea { resize: vertical; }
 .hint .btn { flex: none; font-size: 16px; }
 
 @media (max-width: 620px) {

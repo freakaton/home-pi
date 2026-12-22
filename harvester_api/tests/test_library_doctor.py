@@ -356,9 +356,63 @@ def test_a_note_from_the_page_reaches_the_worker_with_the_job(client: TestClient
     assert (claimed["path"], claimed["note"]) == (LOOSE_AUDIO, "the 1940 film, theatrical cut")
 
 
+def test_a_note_written_during_a_fix_queues_another_run(client: TestClient, audited: Path) -> None:
+    first = client.post("/library/doctor", data={"path": LOOSE_AUDIO}).json()
+    worker(audited, "claim")
+    noted = client.post("/library/doctor", data={"path": LOOSE_AUDIO, "note": "It is the 1940 film."}).json()
+    again = client.post("/library/doctor", data={"path": LOOSE_AUDIO, "note": "It is the 1940 film."}).json()
+    assert noted["id"] != first["id"]
+    assert again["id"] == noted["id"]
+
+
+def test_a_note_waiting_behind_a_rename_follows_the_item(client: TestClient, audited: Path) -> None:
+    client.post("/library/doctor", data={"path": LOOSE_AUDIO})
+    claimed = json.loads(worker(audited, "claim"))
+    client.post("/library/doctor", data={"path": LOOSE_AUDIO, "note": "The dub is late."})
+    output = audited / "claude.json"
+    renamed = REPORT.model_copy(update={"path": "Movies/His Girl Friday (1940).mkv"})
+    output.write_text(json.dumps({**CLAUDE_OUTPUT, "structured_output": renamed.model_dump()}))
+    worker(audited, "finish", claimed["id"], "done", "0", "", "--claude-output", str(output))
+    [job] = waiting()
+    assert (job.path, job.note) == (f"{MOVIES}/His Girl Friday (1940).mkv", "The dub is late.")
+
+
+def test_the_worker_gets_the_last_report_with_a_new_job(client: TestClient, audited: Path) -> None:
+    client.post("/library/doctor", data={"path": LOOSE_AUDIO, "note": "The dub is missing."})
+    run_next(audited, output=json.dumps(CLAUDE_OUTPUT))
+    client.post("/library/doctor", data={"path": LOOSE_AUDIO, "note": "yes"})
+    previous = json.loads(worker(audited, "claim"))["previous"]
+    assert previous["note"] == "The dub is missing."
+    assert previous["report"]["warnings"] == REPORT.warnings
+
+
+def test_the_worker_gets_an_old_plain_text_report_too(client: TestClient, audited: Path) -> None:
+    client.post("/library/doctor", data={"path": LOOSE_AUDIO})
+    assert json.loads(worker(audited, "claim"))["previous"] is None
+    worker(audited, "fail-interrupted")
+    client.post("/library/doctor", data={"path": LOOSE_AUDIO})
+    previous = json.loads(worker(audited, "claim"))["previous"]
+    assert "interrupted" in previous["error"]
+    assert previous["report"] == ""
+
+
 @pytest.mark.usefixtures("audited")
-def test_a_note_longer_than_a_line_or_two_is_refused(client: TestClient) -> None:
-    response = client.post("/library/doctor", data={"path": LOOSE_AUDIO, "note": "x" * 501})
+def test_any_item_that_is_not_downloading_takes_a_note(client: TestClient) -> None:
+    clean = f"{SHOWS}/Sherlock Holmes (1954)"
+    page = client.get("/library/health/panel").text
+    assert f'<option value="{clean}">' in page
+    assert f'<option value="{STILL_DOWNLOADING}">' not in page
+    for flagged in (LOOSE_AUDIO, STRANGE_CODEC):
+        assert f'<form class="hint" data-hint="{flagged}">' in page
+    assert f'data-hint="{STILL_DOWNLOADING}"' not in page
+    client.post("/library/doctor", data={"path": clean, "note": "Every episode is in season 20."})
+    [job] = waiting()
+    assert (job.path, job.note) == (clean, "Every episode is in season 20.")
+
+
+@pytest.mark.usefixtures("audited")
+def test_an_overlong_note_is_refused(client: TestClient) -> None:
+    response = client.post("/library/doctor", data={"path": LOOSE_AUDIO, "note": "x" * 2001})
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert not waiting()
 
@@ -387,15 +441,16 @@ def test_health_guide_names_the_configured_languages(client: TestClient, monkeyp
 @pytest.mark.usefixtures("audited")
 def test_health_page_lists_flagged_items_worst_first_in_one_list(client: TestClient) -> None:
     page = client.get("/library/health/panel").text
+    found = page[page.index('id="found"') :]
     listed = [
-        page.index('class="item is-fix"'),
-        page.index("His Girl Friday"),
-        page.index('class="item is-review"'),
-        page.index("the_general.mkv"),
+        found.index('class="item is-fix"'),
+        found.index("His Girl Friday"),
+        found.index('class="item is-review"'),
+        found.index("the_general.mkv"),
     ]
     assert listed == sorted(listed)
     assert page.count('class="items"') == 1
-    assert "Sherlock Holmes" not in page
+    assert "Sherlock Holmes" not in found
     assert "<b>1</b> need fixing" in page
     assert "<b>3</b> worth a look" in page
     assert "transmission unavailable" in page
@@ -404,8 +459,9 @@ def test_health_page_lists_flagged_items_worst_first_in_one_list(client: TestCli
 @pytest.mark.usefixtures("audited")
 def test_notes_that_need_no_action_stay_off_the_page(client: TestClient) -> None:
     page = client.get("/library/health/panel").text
-    assert "Old.Codec.avi" not in page
-    assert "Les Vampires (1915)" not in page
+    found = page[page.index('id="found"') :]
+    assert "Old.Codec.avi" not in found
+    assert "Les Vampires (1915)" not in found
     assert "junk" not in page
     assert "<b>3</b> fine" in page
 
@@ -488,7 +544,7 @@ def test_a_guessed_title_is_flagged_and_takes_a_correction(client: TestClient, a
     assert "Best guess: His Girl Friday (1940). Check the title." in card
     assert "<li>The folder had no year; picked the 1940 film by its runtime.</li>" in card
     assert f'<form class="hint" data-hint="{LOOSE_AUDIO}">' in card
-    assert f'data-fix="{LOOSE_AUDIO}"' not in card
+    assert "Try again" in card
 
 
 def renamed_by_the_doctor(audited: Path, moved: str) -> Job:
@@ -547,7 +603,7 @@ def test_a_card_with_only_a_codec_warning_left_promises_no_more_fixing(
     card = page[page.index("the_general.mkv", page.index('id="found"')) :].split('class="item ')[0]
     assert "Last fix attempt" in card
     assert "Still listed after" not in card
-    assert f'data-hint="{WRONG_DEFAULT}"' not in card
+    assert f'data-fix="{WRONG_DEFAULT}"' not in card
 
 
 @pytest.mark.parametrize("moved", ["", "Movies/..", "Downloads/film.mkv", "Movies/a/b.mkv", "/etc/passwd"])

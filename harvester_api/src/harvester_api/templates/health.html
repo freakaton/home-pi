@@ -57,8 +57,10 @@
           }
         } catch (err) {
           status.textContent = err.message || failed;
+          return false;
         }
-        refresh();
+        await refresh();
+        return true;
       };
 
       const showReport = (entry, open) => {
@@ -78,10 +80,10 @@
           showReport(toggle.closest(".job"), toggle.getAttribute("aria-expanded") !== "true");
         } else if (fix) {
           fix.disabled = true;
-          queue("/library/doctor", { path: fix.dataset.fix });
+          queue("/library/doctor", { path: fix.dataset.fix }).then((queued) => { fix.disabled = queued; });
         } else if (audit) {
           audit.disabled = true;
-          queue("/library/audit", {});
+          queue("/library/audit", {}).then((queued) => { audit.disabled = queued; });
         }
       });
 
@@ -89,13 +91,15 @@
         const hint = e.target.closest("[data-hint]");
         if (!hint) return;
         e.preventDefault();
-        hint.querySelector("button").disabled = true;
-        queue("/library/doctor", { path: hint.dataset.hint, note: hint.elements.note.value });
+        const send = hint.querySelector("button");
+        send.disabled = true;
+        const path = hint.dataset.hint || hint.elements.path.value;
+        queue("/library/doctor", { path, note: hint.elements.note.value }).then((queued) => { send.disabled = queued; });
       });
 
       setInterval(() => {
         const reading = panel.querySelector(".job-report:not([hidden])");
-        const typing = [...panel.querySelectorAll(".hint input")].some(
+        const typing = [...panel.querySelectorAll(".hint textarea, .hint select")].some(
           (field) => field.value || field === document.activeElement,
         );
         if (panel.querySelector("[data-pending]") && !reading && !typing) refresh();

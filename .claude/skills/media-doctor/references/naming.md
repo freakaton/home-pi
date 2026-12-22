@@ -150,6 +150,18 @@ the series itself has a TMDB id and the rescan has finished; before that every e
 Compare the episode titles and overviews with what the files hold, renumber, file specials under
 `Season 00`, rescan and check again. Say in the warnings which episodes you were unsure of.
 
+Two traps:
+
+- A season that starts at `1x00` with the pilot is shifted by one: the pilot is `S01E01` on TMDB and
+  every later episode of that season moves up. The audit calls `1x00` numbered, and each shifted
+  episode still gets a TMDB id, so only the titles give it away. Compare them for every season.
+- One file with two episodes (`17-18`, `9x19-20`) is `Show Name S06E17-E18.mkv`.
+
+A film inside a show's folder goes to `Movies` as its own `Title (Year).mkv`. When two cuts of it are
+there, keep both: `Title (Year)/Title (Year) - Director's Cut.mkv` and `… - Theatrical Cut.mkv`. A
+folder of bonus clips stays with what it belongs to, renamed to `extras`: a season's in its own
+`Season NN/extras/`, a film's in `extras/` inside a `Movies/Title (Year)/` folder.
+
 Many renames: generate the full old → new list, show it, then apply it with a loop. Do not hand-type
 dozens of commands.
 

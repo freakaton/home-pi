@@ -10,7 +10,7 @@ from . import doctor
 from .models import Job
 
 router = APIRouter(prefix="/library")
-NOTE_LENGTH = 500
+NOTE_LENGTH = 2000
 
 
 @router.post("/rescan", response_class=JSONResponse)

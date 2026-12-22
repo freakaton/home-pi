@@ -208,7 +208,8 @@ a:hover { color: var(--link-hover); }
 .field input:not([type=range]),
 .field select,
 form.search input[type=text],
-.hint input {
+.hint select,
+.hint textarea {
   appearance: none;
   min-height: 44px;
   padding: 9px 12px 8px;
@@ -219,10 +220,11 @@ form.search input[type=text],
   font: 400 18px/1.3 var(--sans);
   color: var(--ink);
 }
-.field select { appearance: auto; }
+.field select,
+.hint select { appearance: auto; }
 .field input::placeholder,
 form.search input::placeholder,
-.hint input::placeholder { color: var(--ink-faint); font-style: italic; }
+.hint textarea::placeholder { color: var(--ink-faint); font-style: italic; }
 
 .panel {
   padding: 20px 22px 22px;

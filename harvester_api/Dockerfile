@@ -47,7 +47,7 @@ ENV PATH="/app/.venv/bin:$PATH"
 
 FROM runtime AS doctor
 
-ARG CLAUDE_CODE_VERSION=2.1.330
+ARG CLAUDE_CODE_VERSION=2.1.355
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
