@@ -112,7 +112,6 @@ a:hover { color: var(--link-hover); }
   margin: 0;
   font: 700 32px/1.15 var(--display);
 }
-.page-head .lede { margin: 0; max-width: 46ch; color: var(--ink-soft); }
 
 .btn,
 .tool {
