@@ -86,7 +86,6 @@ a:hover { color: var(--link-hover); }
   font-size: clamp(48px, 15vw, 76px);
   text-shadow: 4px 4px 0 var(--tomato);
 }
-.welcome { margin: 6px 0 0; font-size: 21px; }
 
 .rainbow {
   flex: none;
@@ -109,8 +108,7 @@ a:hover { color: var(--link-hover); }
   display: flex; flex-direction: column; align-items: center;
   gap: 8px;
 }
-.page-head h1,
-.page-head h2 {
+.page-head h1 {
   margin: 0;
   font: 700 32px/1.15 var(--display);
 }
@@ -169,7 +167,6 @@ a:hover { color: var(--link-hover); }
 }
 .tool .clipart { width: 72px; height: 72px; }
 .tool .name { font-size: 22px; font-weight: 700; line-height: 1.2; text-decoration: underline; }
-.tool .desc { font-size: 16px; color: var(--ink); }
 
 .media-toggle,
 .sortbar {
@@ -285,7 +282,6 @@ form.search input::placeholder,
 @media (max-width: 620px) {
   .shell { padding: 28px 16px 40px; gap: 22px; }
   .hero-title { gap: 10px; }
-  .welcome { font-size: 19px; }
   .tools { gap: 14px; }
   .tools li { width: calc(50% - 7px); max-width: 196px; }
   .tool { padding: 18px 8px 16px; }

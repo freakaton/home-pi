@@ -11,7 +11,7 @@ from harvester_api.features.system.models import Service
 from harvester_api.web.nav import Tool
 
 router = APIRouter()
-tools = (Tool(slug="notes", href="/notes", icon="star", name="Notes", description="Read your notes"),)
+tools = (Tool(slug="notes", href="/notes", icon="star", name="Notes"),)
 services = (
     Service(
         slug="notes",
@@ -42,7 +42,7 @@ The Notes tile opens `/notes`. Calling `create_app()` keeps only the built-in ro
 
 Use distinct paths and slugs. Plugins appear after the built-ins in registration order.
 Choose an icon from `harvester_api/src/harvester_api/templates/_glyphs.html`. If omitted,
-the name and description use the existing `tool.<slug>.name` and `tool.<slug>.desc` translation keys.
+the name uses the existing `tool.<slug>.name` translation key.
 
 ## Services on the System page
 

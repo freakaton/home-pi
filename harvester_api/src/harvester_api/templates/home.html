@@ -9,17 +9,12 @@
   <main class="shell">
     {% include "_masthead.html" %}
 
-    <div class="page-head">
-      <h2>~ {{ t("hub.heading") }} ~</h2>
-    </div>
-
     <ul class="tools">
       {% for tool in tools %}
       <li>
         <a class="tool" href="{{ tool.href }}"{% if tool.external %} target="_blank" rel="noopener"{% endif %}>
           {{ glyph(tool.icon) }}
           <span class="name">{{ tool.name or t("tool." ~ tool.slug ~ ".name") }}{% if tool.external %} &#8599;{% endif %}</span>
-          <span class="desc">{{ tool.description or t("tool." ~ tool.slug ~ ".desc") }}</span>
         </a>
       </li>
       {% endfor %}

@@ -8,7 +8,6 @@ class Tool:
     icon: str
     external: bool = False
     name: str | None = None
-    description: str | None = None
 
 
 TOOLS: tuple[Tool, ...] = (
