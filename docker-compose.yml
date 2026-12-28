@@ -80,6 +80,7 @@ services:
     environment:
       - TZ=${TZ:-Etc/UTC}
       - BRAND=${BRAND:-Home Pi}
+      - APP_URL=${APP_URL:-}
       - UI_LANGUAGE=${UI_LANGUAGE:-en}
       - JELLYFIN_ADMIN_USER=${JELLYFIN_ADMIN_USER:-admin}
       - JELLYFIN_ADMIN_PASSWORD=${JELLYFIN_ADMIN_PASSWORD:-change-me}

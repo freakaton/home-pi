@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  {% include "_head.html" %}
+  <title>{{ brand }} &middot; {{ section }}</title>
+  <link rel="stylesheet" href="{{ static_url('css/install.css') }}">
+</head>
+<body>
+  <main class="shell">
+    {% include "_masthead.html" %}
+
+    <div class="page-head">
+      <h1>~ {{ section }} ~</h1>
+    </div>
+
+    <div class="column">
+      {% if tailscale %}
+      <section class="panel">
+        <h2>{{ t("install.tailscale") }}</h2>
+        <ol>
+          <li>{{ t("install.tailscale.app") }}</li>
+          <li>{{ t("install.tailscale.on_demand") }}</li>
+        </ol>
+      </section>
+      {% endif %}
+
+      <section class="panel install-open">
+        <h2>{{ t("install.open") }}</h2>
+        <div class="install-qr" role="img" aria-label="{{ url }}">{{ qr }}</div>
+        <a href="{{ url }}">{{ url }}</a>
+      </section>
+
+      <section class="panel">
+        <h2>{{ t("install.add") }}</h2>
+        <dl class="install-steps">
+          <dt>iPhone, iPad</dt>
+          <dd>{{ t("install.add.ios") }}</dd>
+          <dt>Android</dt>
+          <dd>{{ t("install.add.android") }}</dd>
+        </dl>
+      </section>
+    </div>
+
+    <div class="rainbow is-reversed" aria-hidden="true"></div>
+
+    <footer class="footer">
+      <nav>{% include "_lang_switch.html" %}</nav>
+    </footer>
+  </main>
+</body>
+</html>
