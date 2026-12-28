@@ -69,6 +69,16 @@ settings.
 In Infuse or the Jellyfin app, add a second server with that address followed by `/jellyfin`, and
 sign in with the same account.
 
+To use one [home screen icon](using.md#put-it-on-a-phone-or-tablet) both at home and away, set
+`APP_URL` in `.env` to the home-pi computer's Tailscale name, such as
+`http://home-pi.example.ts.net`, adding `:8080` if home-pi uses port 8080, and run
+`docker compose up -d`. The code at `/install` then opens that address.
+
+You don't have to turn Tailscale on each time on an iPhone or iPad. In the Tailscale app, tap your
+picture, then **VPN On Demand**, and set Wi-Fi and cellular to **Do Nothing**: Tailscale then connects
+when you open an address ending in `.ts.net`. This stops working if you connect another VPN, until you
+turn Tailscale on by hand again.
+
 ### Your router's own VPN
 
 Many routers have a VPN server built in, often WireGuard or OpenVPN. If yours does, turn it on in the

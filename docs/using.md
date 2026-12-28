@@ -16,6 +16,18 @@ to see what was checked and fixed, **Transmission** for what's downloading right
 **Jellyfin** to watch. The **System** link under the tiles shows whether every part of home-pi is
 running.
 
+## Put it on a phone or tablet
+
+home-pi can sit on the home screen with its own icon and open full screen, like an app. On a computer,
+follow **Install the app** under the tiles, or open `/install`, and scan the code with the phone's
+camera. Then, on the phone:
+
+- **iPhone or iPad**: in Safari tap **Share** (it may be under **•••**), then **Add to Home Screen**.
+- **Android**: in Chrome open the **⋮** menu, then **Add to home screen** or **Install app**.
+
+The app always opens the address in the code. To make it work away from home too, see
+[Tailscale](network.md#tailscale).
+
 ## Add an indexer first
 
 An indexer is a site home-pi searches for releases. home-pi doesn't come with any, so search has

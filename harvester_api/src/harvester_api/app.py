@@ -9,6 +9,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from .features.home.router import router as home_router
+from .features.install.router import router as install_router
 from .features.library.router import router as library_router
 from .features.search.router import router as search_router
 from .features.setup.service import run_setup
@@ -26,6 +27,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 
 ROUTERS = (
     home_router,
+    install_router,
     search_router,
     library_router,
     system_router,
