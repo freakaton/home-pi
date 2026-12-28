@@ -4,7 +4,7 @@ from harvester_api.features.system.models import Service
 from harvester_api.web.nav import Tool
 
 router = APIRouter()
-tools = (Tool(slug="notes", href="/notes", icon="star", name="Notes", description="Read your notes"),)
+tools = (Tool(slug="notes", href="/notes", icon="star", name="Notes"),)
 services = (
     Service(
         slug="notes",

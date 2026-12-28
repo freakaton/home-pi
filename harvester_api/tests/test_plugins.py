@@ -22,7 +22,6 @@ def test_plugin_routes_and_tiles_are_local_to_each_app() -> None:
     dashboard = extended.get("/").text
     assert 'href="/notes"' in dashboard
     assert "Notes" in dashboard
-    assert "Read your notes" in dashboard
 
     for client in (default, TestClient(create_app())):
         assert client.get("/notes").status_code == HTTPStatus.NOT_FOUND

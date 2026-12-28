@@ -45,4 +45,6 @@ def test_pages_follow_the_chosen_language_and_offer_the_other(visitor: TestClien
 def test_without_a_choice_pages_follow_ui_language(visitor: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "ui_language", "ru")
     visitor.cookies.set(LANG_COOKIE, "xx")
-    assert "Добро пожаловать!" in visitor.get("/").text
+    home = visitor.get("/").text
+    assert '<html lang="ru">' in home
+    assert "Library Doctor" in home
