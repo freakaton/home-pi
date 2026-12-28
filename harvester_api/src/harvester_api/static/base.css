@@ -36,6 +36,7 @@ body {
   background-image: radial-gradient(#F3DC6A 1.5px, transparent 1.5px);
   background-size: 22px 22px;
   min-height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 a { color: var(--link); text-decoration: underline; }
 a:hover { color: var(--link-hover); }
@@ -277,6 +278,10 @@ form.search input::placeholder,
 }
 .footer .rescan:hover:not(:disabled) { color: var(--link-hover); }
 .footer .rescan:disabled { color: var(--ink-faint); text-decoration: none; cursor: default; }
+
+@media (display-mode: standalone) {
+  .footer nav > .install-link { display: none; }
+}
 
 @media (max-width: 620px) {
   .shell { padding: 28px 16px 40px; gap: 22px; }

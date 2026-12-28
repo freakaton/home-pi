@@ -161,4 +161,12 @@ STRINGS: dict[str, str] = {
     "health.guide.stuck.text": "The item stays in the list with the doctor's warnings or the error that stopped it. The doctor never waits for an answer: it decides itself and says how sure it is. If the result is wrong, write what is wrong in the box on the item, under the run's report or, for anything else in the library, in the form at the top. The doctor reads its last report and your words and tries again. If the item plays and shows up right, leave it.",
     "health.guide.hidden": "What is left off this page",
     "health.guide.hidden.text": "Old containers and codecs that still play everywhere, leftover macOS files, folders named after a season and items with no audio or subtitles in your languages ({languages}). Nothing needs doing, so they are not listed.",
+    "section.install": "Install the app",
+    "install.tailscale": "Tailscale",
+    "install.tailscale.app": "Install Tailscale on the phone or tablet and sign in.",
+    "install.tailscale.on_demand": "iPhone, iPad: tap your picture in Tailscale, then VPN On Demand, and set Wi-Fi and cellular to Do Nothing. Tailscale then connects by itself when you open the app.",
+    "install.open": "Scan with the camera",
+    "install.add": "Add to the home screen",
+    "install.add.ios": "In Safari tap Share (it may be under •••), then Add to Home Screen.",
+    "install.add.android": "In Chrome open the ⋮ menu, then Add to home screen or Install app.",
 }

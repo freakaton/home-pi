@@ -1,0 +1,9 @@
+.panel ol { margin: 0; padding-left: 24px; }
+.panel li + li { margin-top: 8px; }
+.install-open { overflow-wrap: anywhere; }
+.install-qr { max-width: 260px; margin-bottom: 14px; border: 2px solid var(--ink); }
+.install-qr svg { display: block; width: 100%; height: auto; }
+.install-steps { margin: 0; }
+.install-steps dt { font-weight: 700; }
+.install-steps dd { margin: 0; }
+.install-steps dd + dt { margin-top: 12px; }

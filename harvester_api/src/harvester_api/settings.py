@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=None, extra="ignore")
 
     brand: str = "Home Pi"
+    app_url: str = ""
     ui_language: Lang = DEFAULT_LANG
 
     prowlarr_url: str = "http://prowlarr:9696/prowlarr"
