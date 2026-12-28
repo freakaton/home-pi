@@ -152,6 +152,7 @@ a:hover { color: var(--link-hover); }
 
 .tools {
   list-style: none;
+  max-width: 844px;
   margin: 0; padding: 0;
   display: flex; flex-wrap: wrap; justify-content: center;
   gap: 20px;
@@ -277,6 +278,10 @@ form.search input::placeholder,
 }
 .footer .rescan:hover:not(:disabled) { color: var(--link-hover); }
 .footer .rescan:disabled { color: var(--ink-faint); text-decoration: none; cursor: default; }
+
+@media (max-width: 891px) {
+  .tools { max-width: 412px; }
+}
 
 @media (max-width: 620px) {
   .shell { padding: 28px 16px 40px; gap: 22px; }
