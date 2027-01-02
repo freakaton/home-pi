@@ -284,10 +284,6 @@ form.search input::placeholder,
   .tools { max-width: 412px; }
 }
 
-@media (display-mode: standalone) {
-  .footer nav > .install-link { display: none; }
-}
-
 @media (max-width: 620px) {
   .shell { padding: 28px 16px 40px; gap: 22px; }
   .hero-title { gap: 10px; }
