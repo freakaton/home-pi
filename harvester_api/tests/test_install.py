@@ -54,3 +54,7 @@ def test_the_code_prefers_the_configured_address(
     assert encoded == [f"{TAILSCALE_URL}/install"]
     assert f'href="{TAILSCALE_URL}"' in page
     assert "VPN On Demand" in page
+
+
+def test_the_home_page_does_not_link_to_the_install_page(client: TestClient) -> None:
+    assert "/install" not in client.get("/").text

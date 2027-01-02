@@ -19,8 +19,7 @@ running.
 ## Put it on a phone or tablet
 
 home-pi can sit on the home screen with its own icon and open full screen, like an app. On a computer,
-follow **Install the app** under the tiles, or open `/install`, and scan the code with the phone's
-camera. Then, on the phone:
+open `/install` and scan the code with the phone's camera. Then, on the phone:
 
 - **iPhone or iPad**: in Safari tap **Share** (it may be under **•••**), then **Add to Home Screen**.
 - **Android**: in Chrome open the **⋮** menu, then **Add to home screen** or **Install app**.

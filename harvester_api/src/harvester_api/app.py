@@ -63,14 +63,14 @@ class Plugin(Protocol):
 def create_app(*, plugins: Iterable[Plugin] = ()) -> FastAPI:
     app = FastAPI(title="harvester-api", lifespan=lifespan)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-    for router in ROUTERS:
-        app.include_router(router)
     tools = list(TOOLS)
     services: list[Service] = []
     for plugin in plugins:
         app.include_router(plugin.router)
         tools.extend(plugin.tools)
         services.extend(plugin.services)
+    for router in ROUTERS:
+        app.include_router(router)
     app.state.tools = tuple(tools)
     app.state.services = tuple(services)
     return app

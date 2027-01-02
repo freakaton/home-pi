@@ -40,9 +40,14 @@ app = create_app(plugins=[notes])
 Run `uv run uvicorn dashboard:app` and open [the dashboard](http://127.0.0.1:8000/).
 The Notes tile opens `/notes`. Calling `create_app()` keeps only the built-in routes and tiles.
 
-Use distinct paths and slugs. Plugins appear after the built-ins in registration order.
+Use distinct paths and slugs. Tiles of plugins appear after the built-in ones, in registration order.
 Choose an icon from `harvester_api/src/harvester_api/templates/_glyphs.html`. If omitted,
 the name uses the existing `tool.<slug>.name` translation key.
+
+## Replacing a built-in page
+
+A plugin's routes are matched before the built-in ones, so a plugin that serves a built-in path, such
+as `/system`, replaces that page.
 
 ## Services on the System page
 
